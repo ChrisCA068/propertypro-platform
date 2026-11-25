@@ -2,8 +2,13 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\Facades\Vite;
+use App\Domains\KYC\Models\KycDocument;
+use App\Models\User;
+use App\Policies\KycDocumentPolicy;
+use App\Policies\UserPolicy;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,6 +25,31 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Vite::prefetch(concurrency: 3);
+        // Configure strict, configurable password validation
+        Password::defaults(function () {
+            $rules = Password::min(config('propertypro.auth.password_min_length', 8));
+
+            if (! $this->app->environment('testing')) {
+                $rules->letters()
+                    ->mixedCase()
+                    ->numbers()
+                    ->symbols();
+
+                if (config('propertypro.auth.check_uncompromised_passwords', false)) {
+                    $rules->uncompromised();
+                }
+            }
+
+            return $rules;
+        });
+
+        // Register domain policies
+        Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(KycDocument::class, KycDocumentPolicy::class);
+
+        // Super Admin bypass gate
+        Gate::before(function ($user, $ability) {
+            return $user->hasRole('super_admin') ? true : null;
+        });
     }
 }
