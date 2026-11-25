@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Domains\Payment\Actions;
+
+use App\Domains\Audit\Models\AuditLog;
+use App\Domains\Investment\Actions\CompleteInvestmentPaymentAction;
+use App\Domains\Investment\Enums\InvestmentStatus;
+use App\Domains\Payment\Enums\PaymentStatus;
+use App\Domains\Payment\Models\Payment;
+use App\Domains\Property\Models\Property;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+class ReviewOfflinePaymentAction
+{
+    public function __construct(
+        protected CompleteInvestmentPaymentAction $completeAction
+    ) {}
+
+    /**
+     * Reviews, approves, or rejects an offline bank transfer proof of payment.
+     *
+     * @param Payment $payment
+     * @param bool $approved
+     * @param User $admin
+     * @param string|null $reviewerNotes
+     * @return Payment
+     */
+    public function execute(Payment $payment, bool $approved, User $admin, ?string $reviewerNotes = null): Payment
+    {
+        return DB::transaction(function () use ($payment, $approved, $admin, $reviewerNotes) {
+            $lockedPayment = Payment::lockForUpdate()->findOrFail($payment->id);
+
+            if ($lockedPayment->status !== PaymentStatus::PENDING_VERIFICATION) {
+                return $lockedPayment; // Idempotency
+            }
+
+            if ($approved) {
+                $lockedPayment->update([
+                    'status'         => PaymentStatus::VERIFIED,
+                    'reviewed_by_id' => $admin->id,
+                    'reviewed_at'    => now(),
+                    'reviewer_notes' => $reviewerNotes,
+                ]);
+
+                // Allot investment and record double-entry postings
+                $this->completeAction->execute($lockedPayment);
+            } else {
+                $lockedPayment->update([
+                    'status'         => PaymentStatus::REJECTED,
+                    'reviewed_by_id' => $admin->id,
+                    'reviewed_at'    => now(),
+                    'reviewer_notes' => $reviewerNotes,
+                ]);
+
+                // Cancel investment and release reserved units back to property
+                $investment = $lockedPayment->investment;
+                $investment->update(['status' => InvestmentStatus::CANCELLED]);
+
+                $property = Property::lockForUpdate()->find($investment->property_id);
+                if ($property && $property->available_units !== null) {
+                    $property->increment('available_units', $investment->units_count);
+                }
+            }
+
+            AuditLog::create([
+                'actor_id'    => $admin->id,
+                'action'      => $approved ? 'offline_payment_approved' : 'offline_payment_rejected',
+                'entity_type' => Payment::class,
+                'entity_id'   => $lockedPayment->id,
+                'old_values'  => ['status' => 'pending_verification'],
+                'new_values'  => ['status' => $lockedPayment->status->value, 'reviewer_notes' => $reviewerNotes],
+                'ip_address'  => request()->ip(),
+                'user_agent'  => request()->userAgent(),
+                'created_at'  => now(),
+            ]);
+
+            return $lockedPayment;
+        });
+    }
+}

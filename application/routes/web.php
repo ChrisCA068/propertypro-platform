@@ -1,9 +1,18 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminConfigurationController;
+use App\Http\Controllers\Admin\AdminPaymentController;
+use App\Http\Controllers\Admin\AdminWithdrawalController;
 use App\Http\Controllers\Admin\AgentApprovalController;
+use App\Http\Controllers\Agent\AgentEarningsController;
 use App\Http\Controllers\Agent\AgentOnboardingController;
+use App\Http\Controllers\Investor\InvestmentController;
+use App\Http\Controllers\Investor\InvestorPortfolioController;
 use App\Http\Controllers\Kyc\KycDocumentController;
+use App\Http\Controllers\Payment\OfflinePaymentController;
+use App\Http\Controllers\Payment\PaystackPaymentController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Property\PropertyDiscoveryController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -18,6 +27,14 @@ Route::get('/', function () {
     ]);
 });
 
+// Public Property Discovery & Detail Routes
+Route::get('/properties', [PropertyDiscoveryController::class, 'index'])->name('properties.index');
+Route::get('/properties/{property:slug}', [PropertyDiscoveryController::class, 'show'])->name('properties.show');
+Route::post('/properties/{property:slug}/enquire', [PropertyDiscoveryController::class, 'enquire'])->name('properties.enquire');
+
+// Paystack Server-to-Server Webhook (CSRF Exempt)
+Route::post('/api/webhooks/paystack', [PaystackPaymentController::class, 'webhook'])->name('webhooks.paystack');
+
 // Authenticated User Dashboard
 Route::get('/dashboard', function () {
     return Inertia::render('Dashboard');
@@ -30,7 +47,22 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Agent Onboarding & Portal Routes
+// Investor Portfolio & Investments (Guarded by Financial Access & Email Verification)
+Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->prefix('investor')->group(function () {
+    Route::get('/portfolio', [InvestorPortfolioController::class, 'index'])->name('investor.portfolio');
+    Route::post('/properties/{property:slug}/invest', [InvestmentController::class, 'store'])->name('investor.invest');
+    Route::get('/checkout/{investment:uuid}', [InvestmentController::class, 'checkout'])->name('investor.checkout');
+    Route::post('/checkout/{investment:uuid}/paystack', [PaystackPaymentController::class, 'initialize'])->name('payment.paystack.init');
+    Route::post('/checkout/{investment:uuid}/offline', [OfflinePaymentController::class, 'store'])->name('payment.offline.store');
+});
+
+// Multi-Currency Withdrawals
+Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->prefix('withdrawals')->group(function () {
+    Route::get('/', [WithdrawalController::class, 'index'])->name('withdrawals.index');
+    Route::post('/', [WithdrawalController::class, 'store'])->name('withdrawals.store');
+});
+
+// Agent Onboarding & Earnings Routes
 Route::middleware(['auth', 'account.active', 'role:agent'])->prefix('agent')->group(function () {
     Route::get('/onboarding', [AgentOnboardingController::class, 'show'])->name('agent.onboarding');
     Route::post('/onboarding/resubmit', [AgentOnboardingController::class, 'resubmit'])->name('agent.onboarding.resubmit');
@@ -39,13 +71,31 @@ Route::middleware(['auth', 'account.active', 'role:agent'])->prefix('agent')->gr
         Route::get('/dashboard', function () {
             return Inertia::render('Dashboard', ['portal' => 'agent']);
         })->name('agent.dashboard');
+
+        Route::get('/earnings', [AgentEarningsController::class, 'index'])->name('agent.earnings');
     });
 });
 
-// Administrator Review Portals
-Route::middleware(['auth', 'account.active', 'permission:review_agents'])->prefix('admin')->group(function () {
-    Route::get('/agents', [AgentApprovalController::class, 'index'])->name('admin.agents.index');
-    Route::patch('/agents/{agentProfile}', [AgentApprovalController::class, 'update'])->name('admin.agents.update');
+// Administrator Portals
+Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function () {
+    // Agent Approval
+    Route::middleware('permission:review_agents')->group(function () {
+        Route::get('/agents', [AgentApprovalController::class, 'index'])->name('admin.agents.index');
+        Route::patch('/agents/{agentProfile}', [AgentApprovalController::class, 'update'])->name('admin.agents.update');
+    });
+
+    // Offline Payment Approvals
+    Route::middleware('role:super_admin|admin')->group(function () {
+        Route::get('/payments', [AdminPaymentController::class, 'index'])->name('admin.payments.index');
+        Route::patch('/payments/{payment}', [AdminPaymentController::class, 'update'])->name('admin.payments.update');
+
+        Route::get('/withdrawals', [AdminWithdrawalController::class, 'index'])->name('admin.withdrawals.index');
+        Route::patch('/withdrawals/{withdrawalRequest}', [AdminWithdrawalController::class, 'update'])->name('admin.withdrawals.update');
+
+        Route::get('/configurations', [AdminConfigurationController::class, 'index'])->name('admin.configurations.index');
+        Route::post('/configurations/commission', [AdminConfigurationController::class, 'updateCommission'])->name('admin.configurations.commission');
+        Route::post('/configurations/withdrawal', [AdminConfigurationController::class, 'updateWithdrawal'])->name('admin.configurations.withdrawal');
+    });
 });
 
 // Secure KYC Document Streaming (Dual Layer: Signed URL + Authorization Policy)

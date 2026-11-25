@@ -35,19 +35,42 @@ const showingNavigationDropdown = ref(false);
                                 </NavLink>
 
                                 <NavLink
-                                    v-if="$page.props.auth.user?.roles?.includes('agent')"
-                                    :href="route('agent.onboarding')"
-                                    :active="route().current('agent.*')"
+                                    :href="route('properties.index')"
+                                    :active="route().current('properties.*')"
                                 >
-                                    Agent Portal
+                                    Properties
                                 </NavLink>
 
                                 <NavLink
-                                    v-if="$page.props.auth.user?.roles?.includes('super_admin') || $page.props.auth.user?.roles?.includes('admin') || $page.props.auth.user?.permissions?.includes('review_agents')"
-                                    :href="route('admin.agents.index')"
+                                    v-if="$page.props.auth.user"
+                                    :href="route('investor.portfolio')"
+                                    :active="route().current('investor.*')"
+                                >
+                                    Portfolio
+                                </NavLink>
+
+                                <NavLink
+                                    v-if="$page.props.auth.user"
+                                    :href="route('withdrawals.index')"
+                                    :active="route().current('withdrawals.*')"
+                                >
+                                    Withdrawals
+                                </NavLink>
+
+                                <NavLink
+                                    v-if="$page.props.auth.user?.roles?.includes('agent')"
+                                    :href="route('agent.earnings')"
+                                    :active="route().current('agent.*')"
+                                >
+                                    Agent Earnings
+                                </NavLink>
+
+                                <NavLink
+                                    v-if="$page.props.auth.user?.roles?.includes('super_admin') || $page.props.auth.user?.roles?.includes('admin')"
+                                    :href="route('admin.configurations.index')"
                                     :active="route().current('admin.*')"
                                 >
-                                    Admin: Agents
+                                    Admin Console
                                 </NavLink>
                             </div>
                         </div>

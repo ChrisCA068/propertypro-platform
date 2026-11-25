@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Domains\Commission\Listeners\CalculateCommissionsListener;
+use App\Domains\Investment\Events\InvestmentAllottedEvent;
 use App\Domains\KYC\Models\KycDocument;
 use App\Models\User;
 use App\Policies\KycDocumentPolicy;
 use App\Policies\UserPolicy;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -51,5 +54,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(function ($user, $ability) {
             return $user->hasRole('super_admin') ? true : null;
         });
+
+        // Register domain event listeners
+        Event::listen(InvestmentAllottedEvent::class, CalculateCommissionsListener::class);
     }
 }
