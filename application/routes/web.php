@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\AdminWithdrawalController;
 use App\Http\Controllers\Admin\AgentApprovalController;
 use App\Http\Controllers\Agent\AgentEarningsController;
 use App\Http\Controllers\Agent\AgentOnboardingController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Investor\InvestmentController;
 use App\Http\Controllers\Investor\InvestorDividendController;
 use App\Http\Controllers\Investor\InvestorPortfolioController;
@@ -21,18 +22,35 @@ use App\Http\Controllers\Payment\PaystackPaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Property\PropertyDiscoveryController;
 use App\Http\Controllers\Property\PropertyInspectionController;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\Property\Enums\PropertyStatus;
+use App\Domains\Property\Models\Property;
+use App\Domains\RentalYield\Models\PropertyRentalDistribution;
 use App\Http\Controllers\Withdrawal\WithdrawalController;
+use App\Models\User;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 // Public Welcome Page
 Route::get('/', function () {
+    $featuredProperties = Property::with(['media' => fn ($q) => $q->where('is_featured', true)])
+        ->where('status', PropertyStatus::ACTIVE)
+        ->where('legal_clearance_status', LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE)
+        ->latest('published_at')
+        ->take(3)
+        ->get();
+
     return Inertia::render('Welcome', [
-        'canLogin'       => Route::has('login'),
-        'canRegister'    => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion'     => PHP_VERSION,
+        'canLogin'           => Route::has('login'),
+        'canRegister'        => Route::has('register'),
+        'featuredProperties' => $featuredProperties,
+        'platformStats'      => [
+            'totalProperties'         => Property::where('status', PropertyStatus::ACTIVE)->count(),
+            'totalInvestors'          => User::role('investor')->count(),
+            'totalDividendsDisbursed' => (float) PropertyRentalDistribution::where('status', 'distributed')->sum('net_distributable_dividends'),
+            'totalAum'                => (float) Property::sum('price_total'),
+        ],
     ]);
 });
 
@@ -46,9 +64,9 @@ Route::post('/properties/{property:slug}/inspections', [PropertyInspectionContro
 Route::post('/api/webhooks/paystack', [PaystackPaymentController::class, 'webhook'])->name('webhooks.paystack');
 
 // Authenticated User Dashboard
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'account.active', 'verified'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'account.active', 'verified'])
+    ->name('dashboard');
 
 // User Profile Management
 Route::middleware(['auth', 'account.active'])->group(function () {
@@ -88,9 +106,7 @@ Route::middleware(['auth', 'account.active', 'role:agent'])->prefix('agent')->gr
     Route::post('/onboarding/resubmit', [AgentOnboardingController::class, 'resubmit'])->name('agent.onboarding.resubmit');
 
     Route::middleware('agent.approved')->group(function () {
-        Route::get('/dashboard', function () {
-            return Inertia::render('Dashboard', ['portal' => 'agent']);
-        })->name('agent.dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('agent.dashboard');
 
         Route::get('/earnings', [AgentEarningsController::class, 'index'])->name('agent.earnings');
     });

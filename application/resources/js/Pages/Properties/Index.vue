@@ -81,46 +81,76 @@ const applyFilters = () => {
                 <div
                     v-for="property in properties.data"
                     :key="property.id"
-                    class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition flex flex-col"
+                    class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden hover:shadow-xl hover:border-slate-300 transition-all duration-300 flex flex-col justify-between group"
                 >
-                    <div class="h-48 bg-gray-200 relative">
-                        <img
-                            v-if="property.media?.length > 0"
-                            :src="'/' + property.media[0].file_path"
-                            :alt="property.title"
-                            class="w-full h-full object-cover"
-                        />
-                        <div v-else class="w-full h-full flex items-center justify-center text-gray-400">
-                            No Photo Available
-                        </div>
-                        <span class="absolute top-3 left-3 text-xs font-semibold px-2.5 py-1 bg-white/90 backdrop-blur rounded-full text-indigo-700 shadow-sm">
-                            {{ property.investment_model === 'fractional' ? 'Fractional Shares' : 'Whole Property' }}
-                        </span>
-                    </div>
-
-                    <div class="p-5 flex-1 flex flex-col justify-between">
-                        <div>
-                            <div class="text-xs text-gray-500 font-medium mb-1">
-                                {{ property.location_city }}, {{ property.location_state }}, {{ property.location_country }}
+                    <div>
+                        <div class="h-52 bg-slate-100 relative overflow-hidden">
+                            <img
+                                v-if="property.media?.length > 0"
+                                :src="property.media[0].external_url || ('/' + property.media[0].file_path)"
+                                :alt="property.title"
+                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            />
+                            <div v-else class="w-full h-full flex items-center justify-center text-slate-400">
+                                🏢 No Photo Available
                             </div>
-                            <h3 class="text-lg font-bold text-gray-900 line-clamp-1 mb-2">{{ property.title }}</h3>
-                            <p class="text-xs text-gray-600 line-clamp-2 mb-4">{{ property.description }}</p>
-                        </div>
-
-                        <div class="border-t border-gray-100 pt-4 flex items-center justify-between">
-                            <div>
-                                <span class="text-xs text-gray-400 block">Min. Investment</span>
-                                <span class="text-base font-bold text-gray-900">
-                                    {{ property.currency }} {{ Number(property.min_investment_amount).toLocaleString() }}
+                            <div class="absolute top-3 left-3">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/90 backdrop-blur-md text-slate-800 shadow-sm uppercase tracking-wide">
+                                    {{ property.investment_model === 'fractional' ? 'Fractional Units' : 'Whole Property' }}
                                 </span>
                             </div>
-                            <Link
-                                :href="route('properties.show', property.slug)"
-                                class="text-xs font-semibold bg-gray-900 text-white px-3.5 py-2 rounded-lg hover:bg-gray-800 transition"
-                            >
-                                View Opportunity
-                            </Link>
+                            <div class="absolute top-3 right-3">
+                                <span v-if="property.legal_clearance_status === 'cleared_for_fractional_sale'" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500 text-white shadow-sm flex items-center gap-1">
+                                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                    </svg>
+                                    Title Cleared
+                                </span>
+                                <span v-else class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-sm">
+                                    Pending Legal
+                                </span>
+                            </div>
                         </div>
+
+                        <div class="p-6 flex-1 flex flex-col justify-between space-y-3">
+                            <div class="space-y-1">
+                                <div class="text-xs text-slate-500 font-medium flex items-center gap-1">
+                                    <svg class="h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    </svg>
+                                    {{ property.location_city }}, {{ property.location_state }}
+                                </div>
+                                <h3 class="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">
+                                    {{ property.title }}
+                                </h3>
+                                <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">{{ property.description }}</p>
+                            </div>
+
+                            <div class="border-t border-slate-100 pt-4 flex items-center justify-between text-xs">
+                                <div>
+                                    <span class="text-[10px] text-slate-400 block uppercase font-bold">Total Valuation</span>
+                                    <span class="text-sm font-extrabold text-slate-900 font-mono">
+                                        {{ property.currency }} {{ Number(property.price_total).toLocaleString() }}
+                                    </span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-[10px] text-slate-400 block uppercase font-bold">Min. Entry</span>
+                                    <span class="text-sm font-bold text-blue-600 font-mono">
+                                        {{ property.currency }} {{ Number(property.price_per_unit || property.min_investment_amount).toLocaleString() }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-6 pt-0">
+                        <Link
+                            :href="route('properties.show', property.slug)"
+                            class="w-full block py-2.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-xs font-bold text-center transition-colors shadow-sm"
+                        >
+                            View Investment Details &rarr;
+                        </Link>
                     </div>
                 </div>
             </div>

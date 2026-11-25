@@ -1,250 +1,542 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
-import NavLink from '@/Components/NavLink.vue';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 
-const showingNavigationDropdown = ref(false);
+const page = usePage();
+const user = computed(() => page.props.auth.user);
+const roles = computed(() => user.value?.roles || []);
+
+const isSuperAdmin = computed(() => roles.value.includes('super_admin'));
+const isAdmin = computed(() => roles.value.includes('admin') || roles.value.includes('compliance_officer'));
+const isAgent = computed(() => roles.value.includes('agent'));
+const isInvestor = computed(() => roles.value.includes('investor') || (!isSuperAdmin.value && !isAdmin.value && !isAgent.value));
+
+const sidebarCollapsed = ref(false);
+const mobileMenuOpen = ref(false);
+
+onMounted(() => {
+    const saved = localStorage.getItem('propertypro_sidebar_collapsed');
+    if (saved !== null) {
+        sidebarCollapsed.value = saved === 'true';
+    }
+});
+
+const toggleSidebar = () => {
+    sidebarCollapsed.value = !sidebarCollapsed.value;
+    localStorage.setItem('propertypro_sidebar_collapsed', sidebarCollapsed.value.toString());
+};
+
+const roleBadge = computed(() => {
+    if (isSuperAdmin.value) return { text: 'Super Admin Console', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20' };
+    if (isAdmin.value) return { text: 'Operations Portal', color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
+    if (isAgent.value) return { text: 'Partner Affiliate', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
+    return { text: 'Investor Wealth Portal', color: 'bg-blue-500/10 text-blue-300 border-blue-500/20' };
+});
 </script>
 
 <template>
-    <div>
-        <div class="min-h-screen bg-gray-100">
-            <nav class="border-b border-gray-100 bg-white">
-                <!-- Primary Navigation Menu -->
-                <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div class="flex h-16 justify-between">
-                        <div class="flex">
-                            <!-- Logo -->
-                            <div class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')">
-                                    <ApplicationLogo class="block h-9 w-auto fill-current text-indigo-600" />
-                                </Link>
-                            </div>
+    <div class="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans antialiased">
+        <!-- Backdrop for mobile drawer -->
+        <div
+            v-if="mobileMenuOpen"
+            class="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm lg:hidden transition-opacity"
+            @click="mobileMenuOpen = false"
+        />
 
-                            <!-- Navigation Links -->
-                            <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                                <NavLink
-                                    :href="route('dashboard')"
-                                    :active="route().current('dashboard')"
-                                >
-                                    Dashboard
-                                </NavLink>
-
-                                <NavLink
-                                    :href="route('properties.index')"
-                                    :active="route().current('properties.*')"
-                                >
-                                    Properties
-                                </NavLink>
-
-                                <NavLink
-                                    v-if="$page.props.auth.user"
-                                    :href="route('investor.portfolio')"
-                                    :active="route().current('investor.portfolio')"
-                                >
-                                    Portfolio
-                                </NavLink>
-
-                                <NavLink
-                                    v-if="$page.props.auth.user"
-                                    :href="route('investor.dividends.index')"
-                                    :active="route().current('investor.dividends.*')"
-                                >
-                                    Dividends
-                                </NavLink>
-
-                                <NavLink
-                                    v-if="$page.props.auth.user"
-                                    :href="route('withdrawals.index')"
-                                    :active="route().current('withdrawals.*')"
-                                >
-                                    Withdrawals
-                                </NavLink>
-
-                                <NavLink
-                                    v-if="$page.props.auth.user?.roles?.includes('agent')"
-                                    :href="route('agent.earnings')"
-                                    :active="route().current('agent.*')"
-                                >
-                                    Agent Earnings
-                                </NavLink>
-
-                                <NavLink
-                                    v-if="$page.props.auth.user?.roles?.includes('super_admin') || $page.props.auth.user?.roles?.includes('admin')"
-                                    :href="route('admin.configurations.index')"
-                                    :active="route().current('admin.*')"
-                                >
-                                    Admin Console
-                                </NavLink>
-                            </div>
-                        </div>
-
-                        <div class="hidden sm:ms-6 sm:flex sm:items-center">
-                            <!-- Settings Dropdown -->
-                            <div class="relative ms-3">
-                                <Dropdown align="right" width="48">
-                                    <template #trigger>
-                                        <span class="inline-flex rounded-md">
-                                            <button
-                                                type="button"
-                                                class="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-700 transition duration-150 ease-in-out hover:text-gray-900 focus:outline-none"
-                                            >
-                                                {{ $page.props.auth.user.name }}
-
-                                                <svg
-                                                    class="-me-0.5 ms-2 h-4 w-4"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    viewBox="0 0 20 20"
-                                                    fill="currentColor"
-                                                >
-                                                    <path
-                                                        fill-rule="evenodd"
-                                                        d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                                        clip-rule="evenodd"
-                                                    />
-                                                </svg>
-                                            </button>
-                                        </span>
-                                    </template>
-
-                                    <template #content>
-                                        <div class="px-4 py-2 border-b border-gray-100 text-xs text-gray-500">
-                                            <div>Signed in as:</div>
-                                            <div class="font-medium text-gray-800 truncate">{{ $page.props.auth.user.email }}</div>
-                                        </div>
-
-                                        <DropdownLink :href="route('profile.edit')">
-                                            Profile
-                                        </DropdownLink>
-
-                                        <DropdownLink
-                                            :href="route('logout')"
-                                            method="post"
-                                            as="button"
-                                        >
-                                            Log Out
-                                        </DropdownLink>
-                                    </template>
-                                </Dropdown>
-                            </div>
-                        </div>
-
-                        <!-- Hamburger -->
-                        <div class="-me-2 flex items-center sm:hidden">
-                            <button
-                                @click="showingNavigationDropdown = !showingNavigationDropdown"
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none"
-                            >
-                                <svg
-                                    class="h-6 w-6"
-                                    stroke="currentColor"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        :class="{
-                                            hidden: showingNavigationDropdown,
-                                            'inline-flex': !showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M4 6h16M4 12h16M4 18h16"
-                                    />
-                                    <path
-                                        :class="{
-                                            hidden: !showingNavigationDropdown,
-                                            'inline-flex': showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M6 18L18 6M6 6l12 12"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Responsive Navigation Menu -->
-                <div
-                    :class="{
-                        block: showingNavigationDropdown,
-                        hidden: !showingNavigationDropdown,
-                    }"
-                    class="sm:hidden"
-                >
-                    <div class="space-y-1 pb-3 pt-2">
-                        <ResponsiveNavLink
-                            :href="route('dashboard')"
-                            :active="route().current('dashboard')"
-                        >
-                            Dashboard
-                        </ResponsiveNavLink>
-
-                        <ResponsiveNavLink
-                            v-if="$page.props.auth.user?.roles?.includes('agent')"
-                            :href="route('agent.onboarding')"
-                            :active="route().current('agent.*')"
-                        >
-                            Agent Portal
-                        </ResponsiveNavLink>
-
-                        <ResponsiveNavLink
-                            v-if="$page.props.auth.user?.roles?.includes('super_admin') || $page.props.auth.user?.roles?.includes('admin')"
-                            :href="route('admin.agents.index')"
-                            :active="route().current('admin.*')"
-                        >
-                            Admin: Agents
-                        </ResponsiveNavLink>
-                    </div>
-
-                    <!-- Responsive Settings Options -->
-                    <div class="border-t border-gray-200 pb-1 pt-4">
-                        <div class="px-4">
-                            <div class="text-base font-medium text-gray-800">
-                                {{ $page.props.auth.user.name }}
-                            </div>
-                            <div class="text-sm font-medium text-gray-500">
-                                {{ $page.props.auth.user.email }}
-                            </div>
-                        </div>
-
-                        <div class="mt-3 space-y-1">
-                            <ResponsiveNavLink :href="route('profile.edit')">
-                                Profile
-                            </ResponsiveNavLink>
-                            <ResponsiveNavLink
-                                :href="route('logout')"
-                                method="post"
-                                as="button"
-                            >
-                                Log Out
-                            </ResponsiveNavLink>
-                        </div>
-                    </div>
-                </div>
-            </nav>
-
-            <!-- Page Heading -->
-            <header
-                class="bg-white shadow"
-                v-if="$slots.header"
+        <div class="flex-1 flex overflow-hidden">
+            <!-- Left Sidebar -->
+            <aside
+                :class="[
+                    sidebarCollapsed ? 'lg:w-20' : 'lg:w-64',
+                    mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+                    'fixed inset-y-0 left-0 z-50 flex flex-col bg-slate-900 border-r border-slate-800/80 transition-all duration-300 ease-in-out lg:static shrink-0 select-none'
+                ]"
             >
-                <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+                <!-- Brand Header -->
+                <div class="h-16 flex items-center justify-between px-4 border-b border-slate-800">
+                    <Link :href="route('dashboard')" class="flex items-center gap-3 overflow-hidden">
+                        <ApplicationLogo :compact="sidebarCollapsed" />
+                    </Link>
+
+                    <button
+                        type="button"
+                        class="lg:hidden text-slate-400 hover:text-white p-1"
+                        @click="mobileMenuOpen = false"
+                    >
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Role Context Indicator -->
+                <div v-if="!sidebarCollapsed" class="px-4 py-2.5 bg-slate-950/40 border-b border-slate-800/50">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Workspace</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border" :class="roleBadge.color">
+                            {{ roleBadge.text }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Navigation Scroll Container -->
+                <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6 scrollbar-thin scrollbar-thumb-slate-800">
+                    <!-- General Links -->
+                    <div class="space-y-1">
+                        <div v-if="!sidebarCollapsed" class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
+                            Overview
+                        </div>
+
+                        <Link
+                            :href="route('dashboard')"
+                            :class="[
+                                route().current('dashboard') || route().current('agent.dashboard')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm shadow-blue-500/20'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Dashboard' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Dashboard</span>
+                        </Link>
+
+                        <Link
+                            :href="route('properties.index')"
+                            :class="[
+                                route().current('properties.*') && !route().current('admin.properties.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm shadow-blue-500/20'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Property Discovery' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Discover Properties</span>
+                        </Link>
+                    </div>
+
+                    <!-- Investor Wealth Portal (Visible to Investors & Super Admins) -->
+                    <div v-if="isInvestor || isSuperAdmin" class="space-y-1">
+                        <div v-if="!sidebarCollapsed" class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
+                            Investor Wealth
+                        </div>
+
+                        <Link
+                            :href="route('investor.portfolio')"
+                            :class="[
+                                route().current('investor.portfolio')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'My Portfolio' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Portfolio & Wallets</span>
+                        </Link>
+
+                        <Link
+                            :href="route('investor.dividends.index')"
+                            :class="[
+                                route().current('investor.dividends.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Dividends & Yield' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Rental Dividends</span>
+                        </Link>
+
+                        <Link
+                            :href="route('investor.ownership.index')"
+                            :class="[
+                                route().current('investor.ownership.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Legal Ownership Register' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Ownership Register</span>
+                        </Link>
+
+                        <Link
+                            :href="route('investor.inspections.index')"
+                            :class="[
+                                route().current('investor.inspections.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Site Inspections' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Site Inspections</span>
+                        </Link>
+
+                        <Link
+                            :href="route('withdrawals.index')"
+                            :class="[
+                                route().current('withdrawals.*') && !route().current('admin.withdrawals.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Withdrawals' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Withdraw Funds</span>
+                        </Link>
+                    </div>
+
+                    <!-- Agent Partner Portal (Visible to Agents & Super Admins) -->
+                    <div v-if="isAgent || isSuperAdmin" class="space-y-1">
+                        <div v-if="!sidebarCollapsed" class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
+                            Agent Partner
+                        </div>
+
+                        <Link
+                            :href="route('agent.earnings')"
+                            :class="[
+                                route().current('agent.earnings')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Affiliate Earnings' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Affiliate Genealogy</span>
+                        </Link>
+
+                        <Link
+                            :href="route('agent.onboarding')"
+                            :class="[
+                                route().current('agent.onboarding')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Agent Accreditation' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Accreditation Status</span>
+                        </Link>
+                    </div>
+
+                    <!-- Administrator Operations (Super Admin & Admin Roles) -->
+                    <div v-if="isSuperAdmin || isAdmin" class="space-y-1">
+                        <div v-if="!sidebarCollapsed" class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
+                            Operations & Governance
+                        </div>
+
+                        <Link
+                            :href="route('admin.properties.index')"
+                            :class="[
+                                route().current('admin.properties.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Properties Management' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Property Catalog</span>
+                        </Link>
+
+                        <Link
+                            :href="route('admin.legal.clearance.index')"
+                            :class="[
+                                route().current('admin.legal.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Legal Title Clearance' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Legal Title Clearance</span>
+                        </Link>
+
+                        <Link
+                            :href="route('admin.inspections.index')"
+                            :class="[
+                                route().current('admin.inspections.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Inspection Console' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Inspection Desk</span>
+                        </Link>
+
+                        <Link
+                            :href="route('admin.payments.index')"
+                            :class="[
+                                route().current('admin.payments.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Payment Verification' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Offline Payments</span>
+                        </Link>
+
+                        <Link
+                            :href="route('admin.withdrawals.index')"
+                            :class="[
+                                route().current('admin.withdrawals.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Withdrawals Desk' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Withdrawal Desk</span>
+                        </Link>
+
+                        <Link
+                            :href="route('admin.agents.index')"
+                            :class="[
+                                route().current('admin.agents.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Agent Approvals' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Agent Approvals</span>
+                        </Link>
+
+                        <Link
+                            v-if="isSuperAdmin"
+                            :href="route('admin.configurations.index')"
+                            :class="[
+                                route().current('admin.configurations.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'System Policies' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Financial Policies</span>
+                        </Link>
+                    </div>
+                </nav>
+
+                <!-- Sidebar Footer: Collapse Toggle & User Profile Snapshot -->
+                <div class="p-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between">
+                    <div v-if="!sidebarCollapsed" class="flex items-center gap-3 overflow-hidden">
+                        <div class="h-9 w-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-xs ring-2 ring-white/10 shrink-0">
+                            {{ user?.name?.charAt(0) || 'U' }}
+                        </div>
+                        <div class="flex flex-col min-w-0">
+                            <span class="text-xs font-semibold text-white truncate">{{ user?.name }}</span>
+                            <span class="text-[11px] text-slate-400 truncate">{{ user?.email }}</span>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="hidden lg:flex p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                        :title="sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'"
+                        @click="toggleSidebar"
+                    >
+                        <svg
+                            class="h-4 w-4 transition-transform duration-200"
+                            :class="{ 'rotate-180': sidebarCollapsed }"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+                        </svg>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Main Application Viewport -->
+            <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+                <!-- Sticky Top Navigation Header -->
+                <header class="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <!-- Mobile Hamburger Button -->
+                        <button
+                            type="button"
+                            class="lg:hidden p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+                            @click="mobileMenuOpen = true"
+                        >
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                            </svg>
+                        </button>
+
+                        <!-- Dynamic Header Breadcrumbs -->
+                        <div class="hidden sm:flex items-center gap-2 text-xs text-slate-500 font-medium">
+                            <Link :href="route('dashboard')" class="hover:text-blue-600 transition-colors">PropertyPro</Link>
+                            <span>/</span>
+                            <span class="text-slate-800 font-semibold">{{ roleBadge.text }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Right Controls: Currency Badge, Notifications & Profile -->
+                    <div class="flex items-center gap-3 sm:gap-4">
+                        <!-- Currency Indicator Pill -->
+                        <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
+                            <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                            <span>Reporting: <span class="font-bold text-slate-900">NGN (₦)</span></span>
+                        </div>
+
+                        <!-- User Profile Dropdown -->
+                        <div class="relative">
+                            <Dropdown align="right" width="56">
+                                <template #trigger>
+                                    <button
+                                        type="button"
+                                        class="flex items-center gap-2.5 p-1 rounded-full text-slate-700 hover:text-slate-900 focus:outline-none ring-offset-2 focus:ring-2 focus:ring-blue-500"
+                                    >
+                                        <div class="h-8 w-8 rounded-full bg-gradient-to-tr from-brand-900 to-blue-700 flex items-center justify-center text-white text-xs font-bold ring-2 ring-blue-500/30">
+                                            {{ user?.name?.charAt(0) || 'U' }}
+                                        </div>
+                                        <div class="hidden md:flex flex-col text-left">
+                                            <span class="text-xs font-bold text-slate-800 leading-tight">{{ user?.name }}</span>
+                                            <span class="text-[10px] text-slate-500 capitalize">{{ roles[0] || 'Investor' }}</span>
+                                        </div>
+                                        <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                </template>
+
+                                <template #content>
+                                    <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/50">
+                                        <p class="text-xs font-semibold text-slate-800">{{ user?.name }}</p>
+                                        <p class="text-xs text-slate-500 truncate">{{ user?.email }}</p>
+                                        <div class="mt-2 flex items-center gap-1.5">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                                </svg>
+                                                Active Account
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <DropdownLink :href="route('profile.edit')" class="flex items-center gap-2 py-2">
+                                        <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                        </svg>
+                                        Profile Settings
+                                    </DropdownLink>
+
+                                    <DropdownLink :href="route('properties.index')" class="flex items-center gap-2 py-2">
+                                        <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                        </svg>
+                                        Explore Opportunities
+                                    </DropdownLink>
+
+                                    <div class="border-t border-slate-100">
+                                        <DropdownLink :href="route('logout')" method="post" as="button" class="flex items-center gap-2 py-2 text-rose-600 hover:bg-rose-50 font-medium">
+                                            <svg class="h-4 w-4 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                                            </svg>
+                                            Sign Out
+                                        </DropdownLink>
+                                    </div>
+                                </template>
+                            </Dropdown>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Page Header (Optional Slot) -->
+                <div v-if="$slots.header" class="bg-white border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-4 sm:py-5">
                     <slot name="header" />
                 </div>
-            </header>
 
-            <!-- Page Content -->
-            <main>
-                <slot />
-            </main>
+                <!-- Flash Notifications -->
+                <div v-if="$page.props.flash?.success || $page.props.flash?.error" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+                    <div v-if="$page.props.flash?.success" class="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl shadow-sm text-sm font-semibold">
+                        <svg class="h-5 w-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>{{ $page.props.flash.success }}</span>
+                    </div>
+
+                    <div v-if="$page.props.flash?.error" class="flex items-center gap-3 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl shadow-sm text-sm font-semibold">
+                        <svg class="h-5 w-5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>{{ $page.props.flash.error }}</span>
+                    </div>
+                </div>
+
+                <!-- Main Content Body -->
+                <main class="flex-1">
+                    <slot />
+                </main>
+
+                <!-- Platform Footer -->
+                <footer class="border-t border-slate-200 bg-white py-6 px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
+                    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <p>&copy; {{ new Date().getFullYear() }} PropertyPro Institutional Real Estate Platform. All rights reserved.</p>
+                        <div class="flex items-center gap-4 text-slate-400">
+                            <span>Double-Entry Ledger Verified</span>
+                            <span>&bull;</span>
+                            <span>Legal Title Clearances Enforced</span>
+                        </div>
+                    </div>
+                </footer>
+            </div>
         </div>
     </div>
 </template>
