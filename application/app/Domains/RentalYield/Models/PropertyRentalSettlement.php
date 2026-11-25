@@ -62,6 +62,11 @@ class PropertyRentalSettlement extends Model
         return $this->belongsTo(PropertyRentalDistribution::class, 'rental_distribution_id');
     }
 
+    public function rentalDistribution(): BelongsTo
+    {
+        return $this->distribution();
+    }
+
     public function ownershipRecord(): BelongsTo
     {
         return $this->belongsTo(PropertyOwnershipRecord::class, 'ownership_record_id');

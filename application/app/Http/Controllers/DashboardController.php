@@ -9,8 +9,8 @@ use App\Domains\Commission\Enums\CommissionStatus;
 use App\Domains\Commission\Models\Commission;
 use App\Domains\Financial\Models\Currency;
 use App\Domains\Financial\Models\LedgerAccount;
-use App\Domains\Financial\Models\Payment;
-use App\Domains\Financial\Models\WithdrawalRequest;
+use App\Domains\Payment\Models\Payment;
+use App\Domains\Withdrawal\Models\WithdrawalRequest;
 use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
@@ -161,7 +161,7 @@ class DashboardController extends Controller
             'pending_payments'        => Payment::where('status', 'pending')->count(),
             'pending_withdrawals'     => WithdrawalRequest::where('status', 'pending')->count(),
             'pending_legal_clearance' => Property::where('legal_clearance_status', LegalClearanceStatus::PENDING_DUE_DILIGENCE)->count(),
-            'pending_agent_reviews'   => AgentProfile::where('agent_status', AgentStatus::SUBMITTED)->count(),
+            'pending_agent_reviews'   => AgentProfile::where('agent_status', AgentStatus::PENDING_REVIEW)->count(),
             'staged_distributions'    => PropertyRentalDistribution::where('status', 'calculated')->count(),
             'pending_inspections'     => PropertyInspection::where('status', InspectionStatus::PENDING)->count(),
         ];

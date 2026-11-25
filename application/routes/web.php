@@ -52,7 +52,7 @@ Route::get('/', function () {
             'totalAum'                => (float) Property::sum('price_total'),
         ],
     ]);
-});
+})->name('welcome');
 
 // Public Property Discovery & Detail Routes
 Route::get('/properties', [PropertyDiscoveryController::class, 'index'])->name('properties.index');

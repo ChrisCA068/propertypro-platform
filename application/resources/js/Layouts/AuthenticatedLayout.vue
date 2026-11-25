@@ -58,7 +58,7 @@ const roleBadge = computed(() => {
                 <!-- Brand Header -->
                 <div class="h-16 flex items-center justify-between px-4 border-b border-slate-800">
                     <Link :href="route('dashboard')" class="flex items-center gap-3 overflow-hidden">
-                        <ApplicationLogo :compact="sidebarCollapsed" />
+                        <ApplicationLogo :compact="sidebarCollapsed" text-color="text-white" />
                     </Link>
 
                     <button

@@ -6,7 +6,7 @@ defineProps({
     },
     textColor: {
         type: String,
-        default: 'text-white',
+        default: 'text-slate-900',
     },
 });
 </script>
