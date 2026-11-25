@@ -7,6 +7,7 @@ use App\Domains\Financial\Enums\PostingDirection;
 use App\Domains\Financial\Services\LedgerService;
 use App\Domains\Investment\Enums\ExitStatus;
 use App\Domains\Investment\Enums\InvestmentStatus;
+use App\Domains\Investment\Exceptions\UnperfectedOwnershipExitException;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\Investment\Models\InvestmentExitSettlement;
 use App\Domains\Investment\Models\PropertyExit;
@@ -54,13 +55,23 @@ class ProcessCapitalGainsExitAction
             // 1. Determine Valuation and Acquisition Cost
             $exitValuation = (float) ($data['current_valuation'] ?? $data['gross_exit_valuation'] ?? 0.00);
 
-            // Check if there are legal ownership records on the property
-            $ownershipRecords = PropertyOwnershipRecord::where('property_id', $lockedProperty->id)
+            // Check if there are unperfected/pending ownership allocations
+            $unconfirmedCount = PropertyOwnershipRecord::where('property_id', $lockedProperty->id)
                 ->whereIn('status', [
-                    OwnershipStatus::LEGALLY_CONFIRMED->value,
                     OwnershipStatus::PROPOSED->value,
                     OwnershipStatus::PENDING_DOCUMENTATION->value,
                 ])
+                ->count();
+
+            if ($unconfirmedCount > 0) {
+                throw new UnperfectedOwnershipExitException(
+                    "Cannot execute exit liquidation for Property [{$lockedProperty->title}]: {$unconfirmedCount} unperfected or pending ownership allocation(s) exist. All ownership interests must be legally confirmed before liquidation."
+                );
+            }
+
+            // Fetch only legally confirmed ownership records
+            $ownershipRecords = PropertyOwnershipRecord::where('property_id', $lockedProperty->id)
+                ->where('status', OwnershipStatus::LEGALLY_CONFIRMED->value)
                 ->lockForUpdate()
                 ->get();
 
@@ -197,6 +208,10 @@ class ProcessCapitalGainsExitAction
                         $admin
                     );
 
+                    $acqAmount          = (float) $record->acquisition_value;
+                    $returnOfCapital    = min($netProceeds, $acqAmount);
+                    $netGainOrLoss      = round($netProceeds - $acqAmount, 2);
+
                     InvestmentExitSettlement::create([
                         'uuid'                      => (string) Str::uuid(),
                         'property_exit_id'          => $propertyExit->id,
@@ -205,11 +220,13 @@ class ProcessCapitalGainsExitAction
                         'user_id'                   => $record->user_id,
                         'currency'                  => $currency,
                         'certificate_number'        => $record->certificate_number,
-                        'acquisition_amount'        => $record->acquisition_value,
+                        'acquisition_amount'        => $acqAmount,
+                        'return_of_capital'         => $returnOfCapital,
                         'ownership_percentage'      => $record->ownership_percentage,
                         'gross_proceeds'            => $allocatedValuation,
                         'allocated_gross_valuation' => $allocatedValuation,
                         'allocated_gain_or_loss'    => $allocatedGainLoss,
+                        'investor_net_gain_or_loss' => $netGainOrLoss,
                         'allocated_expenses'        => $allocatedExpenses,
                         'allocated_taxes'           => $allocatedTaxes,
                         'fees_deductions'           => round($allocatedExpenses + $allocatedTaxes, 2),
@@ -274,17 +291,23 @@ class ProcessCapitalGainsExitAction
                         $admin
                     );
 
+                    $acqAmount          = (float) $inv->total_amount;
+                    $returnOfCapital    = min($netProceeds, $acqAmount);
+                    $netGainOrLoss      = round($netProceeds - $acqAmount, 2);
+
                     InvestmentExitSettlement::create([
                         'uuid'                      => (string) Str::uuid(),
                         'property_exit_id'          => $propertyExit->id,
                         'investment_id'             => $inv->id,
                         'user_id'                   => $inv->user_id,
                         'currency'                  => $currency,
-                        'acquisition_amount'        => $inv->total_amount,
+                        'acquisition_amount'        => $acqAmount,
+                        'return_of_capital'         => $returnOfCapital,
                         'ownership_percentage'      => round($ownershipPercentage * 100, 6),
                         'gross_proceeds'            => $grossProceeds,
                         'allocated_gross_valuation' => $grossProceeds,
                         'allocated_gain_or_loss'    => $allocatedGainLoss,
+                        'investor_net_gain_or_loss' => $netGainOrLoss,
                         'allocated_expenses'        => $allocatedExpenses,
                         'allocated_taxes'           => $allocatedTaxes,
                         'fees_deductions'           => round($allocatedExpenses + $allocatedTaxes, 2),

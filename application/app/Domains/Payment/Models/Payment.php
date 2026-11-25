@@ -46,6 +46,17 @@ class Payment extends Model
         'reviewer_notes',
     ];
 
+    /**
+     * The attributes that should be hidden for serialization.
+     * Prevents gateway payloads and internal server paths from leaking into Inertia DOM.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'paystack_response_payload',
+        'receipt_file_path',
+    ];
+
     protected function casts(): array
     {
         return [

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domains\LegalOwnership\Enums\DocumentAccessAction;
 use App\Domains\LegalOwnership\Models\OwnershipDocument;
 use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
+use App\Domains\LegalOwnership\Policies\OwnershipDocumentPolicy;
 use App\Domains\LegalOwnership\Services\LegalOwnershipService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -41,6 +42,13 @@ class LegalOwnershipController extends Controller
     public function downloadDocument(Request $request, OwnershipDocument $document): HttpResponse
     {
         $user = $request->user();
+
+        $policy = new OwnershipDocumentPolicy();
+        abort_unless(
+            $user && $policy->download($user, $document),
+            403,
+            'Unauthorized access to proprietary ownership instrument.'
+        );
 
         // Record document access and verify policy
         $this->legalOwnershipService->recordDocumentAccess(

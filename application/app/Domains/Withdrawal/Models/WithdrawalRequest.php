@@ -41,6 +41,16 @@ class WithdrawalRequest extends Model
         'ledger_settlement_entry_id',
     ];
 
+    /**
+     * The attributes that should be hidden for serialization.
+     * Prevents sensitive payout details / bank credentials from leaking into Inertia DOM.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'payout_details_encrypted',
+    ];
+
     protected function casts(): array
     {
         return [

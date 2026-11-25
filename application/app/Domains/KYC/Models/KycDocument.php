@@ -25,6 +25,16 @@ class KycDocument extends Model
         'rejection_reason',
     ];
 
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'document_number_encrypted',
+        'file_path',
+    ];
+
     protected function casts(): array
     {
         return [

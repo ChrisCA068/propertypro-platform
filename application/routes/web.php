@@ -15,6 +15,7 @@ use App\Http\Controllers\Payment\OfflinePaymentController;
 use App\Http\Controllers\Payment\PaystackPaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Property\PropertyDiscoveryController;
+use App\Http\Controllers\Withdrawal\WithdrawalController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;

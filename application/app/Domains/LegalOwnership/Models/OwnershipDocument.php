@@ -32,6 +32,16 @@ class OwnershipDocument extends Model
         'uploaded_by_id',
     ];
 
+    /**
+     * The attributes that should be hidden for serialization.
+     * Prevents internal storage disk paths from leaking into Inertia DOM.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'file_path',
+    ];
+
     protected function casts(): array
     {
         return [
