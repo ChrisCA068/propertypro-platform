@@ -8,13 +8,16 @@ use App\Domains\Financial\Services\LedgerService;
 use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Events\InvestmentAllottedEvent;
 use App\Domains\Investment\Models\Investment;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Services\LegalOwnershipService;
 use App\Domains\Payment\Models\Payment;
 use Illuminate\Support\Facades\DB;
 
 class CompleteInvestmentPaymentAction
 {
     public function __construct(
-        protected LedgerService $ledgerService
+        protected LedgerService $ledgerService,
+        protected LegalOwnershipService $legalOwnershipService
     ) {}
 
     /**
@@ -70,7 +73,27 @@ class CompleteInvestmentPaymentAction
                 'payment_method' => $payment->method,
             ]);
 
-            // 3. Dispatch post-commit domain event to trigger commission calculations
+            // 3. Allocate Legal Ownership Interest if property is cleared or fractional
+            $property = $investment->property;
+            if ($property && $property->legal_clearance_status === LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+                $totalPrice = (float) $property->price_total;
+                $ownershipPercentage = $totalPrice > 0 ? round(($amount / $totalPrice) * 100, 6) : 0.000000;
+
+                $ownershipRecord = $this->legalOwnershipService->allocateOwnershipInterest(
+                    property: $property,
+                    investor: $payment->user,
+                    percentage: $ownershipPercentage,
+                    unitsCount: $investment->units_count,
+                    acquisitionValue: $amount,
+                    performedBy: $payment->user,
+                    investment: $investment,
+                    legalInstrumentType: $property->ownership_structure->label()
+                );
+
+                $investment->update(['ownership_record_id' => $ownershipRecord->id]);
+            }
+
+            // 4. Dispatch post-commit domain event to trigger commission calculations
             DB::afterCommit(function () use ($investment) {
                 InvestmentAllottedEvent::dispatch($investment);
             });

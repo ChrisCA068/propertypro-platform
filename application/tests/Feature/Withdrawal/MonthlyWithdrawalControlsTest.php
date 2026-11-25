@@ -154,3 +154,28 @@ test('admin approval settles withdrawal and admin rejection refunds wallet balan
         ->and($req2->fresh()->payout_reference)->toBe('WIRE-TX-998877')
         ->and($wallet->getBalance())->toBe(1000.00); // Settled permanently
 });
+
+test('ngn withdrawal enforces minimum threshold of 10,000 ngn', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+    $user = User::factory()->create();
+
+    app(ConfigurationService::class)->updateWithdrawalConfiguration('NGN', [
+        'min_withdrawal_amount'    => 10000.00,
+        'monthly_withdrawal_limit' => 5000000.00,
+        'flat_fee'                 => 100.00,
+        'percentage_fee_rate'      => 0.0100,
+        'change_reason'            => 'NGN Policy',
+    ], $admin);
+
+    $action = app(RequestWithdrawalAction::class);
+
+    // Requesting 9,999 NGN must throw MinimumWithdrawalThresholdException
+    expect(fn () => $action->execute(
+        $user,
+        'NGN',
+        9999.00,
+        PayoutMethod::BANK_WIRE,
+        ['bank_name' => 'First Bank', 'account' => '0123456789']
+    ))->toThrow(MinimumWithdrawalThresholdException::class);
+});

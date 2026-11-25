@@ -3,6 +3,10 @@
 namespace App\Domains\Property\Models;
 
 use App\Domains\Financial\Models\Currency;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Enums\OwnershipStructure;
+use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
+use App\Domains\LegalOwnership\Models\PropertyOwnershipTransaction;
 use App\Domains\Property\Enums\InvestmentModel;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Enums\PropertyType;
@@ -27,6 +31,16 @@ class Property extends Model
         'slug',
         'property_type',
         'investment_model',
+        'ownership_structure',
+        'total_legal_ownership_percent',
+        'allocated_legal_ownership_percent',
+        'legal_clearance_status',
+        'title_document_type',
+        'title_registration_number',
+        'issuing_land_registry',
+        'regulatory_framework_notes',
+        'legal_counsel_signoff_by',
+        'legal_cleared_at',
         'status',
         'currency',
         'price_total',
@@ -52,9 +66,14 @@ class Property extends Model
     protected function casts(): array
     {
         return [
-            'property_type'           => PropertyType::class,
-            'investment_model'        => InvestmentModel::class,
-            'status'                  => PropertyStatus::class,
+            'property_type'                     => PropertyType::class,
+            'investment_model'                  => InvestmentModel::class,
+            'ownership_structure'               => OwnershipStructure::class,
+            'total_legal_ownership_percent'     => 'decimal:6',
+            'allocated_legal_ownership_percent' => 'decimal:6',
+            'legal_clearance_status'            => LegalClearanceStatus::class,
+            'legal_cleared_at'                  => 'datetime',
+            'status'                            => PropertyStatus::class,
             'price_total'             => 'decimal:2',
             'price_per_unit'          => 'decimal:2',
             'total_units'             => 'integer',
@@ -97,6 +116,21 @@ class Property extends Model
     public function media(): HasMany
     {
         return $this->hasMany(PropertyMedia::class)->orderBy('sort_order');
+    }
+
+    public function ownershipRecords(): HasMany
+    {
+        return $this->hasMany(PropertyOwnershipRecord::class, 'property_id');
+    }
+
+    public function ownershipTransactions(): HasMany
+    {
+        return $this->hasMany(PropertyOwnershipTransaction::class, 'property_id');
+    }
+
+    public function legalCounselSignoff(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'legal_counsel_signoff_by');
     }
 
     public function featuredMedia(): HasMany

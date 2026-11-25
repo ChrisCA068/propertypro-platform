@@ -16,9 +16,14 @@ defineProps({
         <template #header>
             <div class="flex justify-between items-center">
                 <h2 class="font-semibold text-xl text-gray-800 leading-tight">My Investment Portfolio</h2>
-                <Link :href="route('properties.index')" class="text-xs bg-indigo-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-500">
-                    Explore Opportunities
-                </Link>
+                <div class="flex space-x-3">
+                    <Link :href="route('investor.ownership.index')" class="text-xs bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-emerald-500">
+                        📜 Legal Ownership Register
+                    </Link>
+                    <Link :href="route('properties.index')" class="text-xs bg-indigo-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-500">
+                        Explore Opportunities
+                    </Link>
+                </div>
             </div>
         </template>
 

@@ -4,6 +4,7 @@ namespace App\Domains\Investment\Models;
 
 use App\Domains\Financial\Models\Currency;
 use App\Domains\Investment\Enums\InvestmentStatus;
+use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
 use App\Domains\Payment\Enums\PaymentMethod;
 use App\Domains\Payment\Models\Payment;
 use App\Domains\Property\Enums\InvestmentModel;
@@ -34,6 +35,7 @@ class Investment extends Model
         'total_amount',
         'status',
         'payment_method',
+        'ownership_record_id',
         'reserved_until',
         'allotted_at',
         'exit_id',
@@ -86,5 +88,10 @@ class Investment extends Model
     public function exit(): BelongsTo
     {
         return $this->belongsTo(PropertyExit::class, 'exit_id');
+    }
+
+    public function ownershipRecord(): BelongsTo
+    {
+        return $this->belongsTo(PropertyOwnershipRecord::class, 'ownership_record_id');
     }
 }

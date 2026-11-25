@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminConfigurationController;
+use App\Http\Controllers\Admin\AdminLegalClearanceController;
 use App\Http\Controllers\Admin\AdminPaymentController;
 use App\Http\Controllers\Admin\AdminWithdrawalController;
 use App\Http\Controllers\Admin\AgentApprovalController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Agent\AgentOnboardingController;
 use App\Http\Controllers\Investor\InvestmentController;
 use App\Http\Controllers\Investor\InvestorPortfolioController;
 use App\Http\Controllers\Kyc\KycDocumentController;
+use App\Http\Controllers\LegalOwnershipController;
 use App\Http\Controllers\Payment\OfflinePaymentController;
 use App\Http\Controllers\Payment\PaystackPaymentController;
 use App\Http\Controllers\ProfileController;
@@ -50,6 +52,8 @@ Route::middleware(['auth', 'account.active'])->group(function () {
 // Investor Portfolio & Investments (Guarded by Financial Access & Email Verification)
 Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->prefix('investor')->group(function () {
     Route::get('/portfolio', [InvestorPortfolioController::class, 'index'])->name('investor.portfolio');
+    Route::get('/ownership-register', [LegalOwnershipController::class, 'index'])->name('investor.ownership.index');
+    Route::get('/ownership-documents/{document:uuid}/download', [LegalOwnershipController::class, 'downloadDocument'])->name('investor.ownership.document.download');
     Route::post('/properties/{property:slug}/invest', [InvestmentController::class, 'store'])->name('investor.invest');
     Route::get('/checkout/{investment:uuid}', [InvestmentController::class, 'checkout'])->name('investor.checkout');
     Route::post('/checkout/{investment:uuid}/paystack', [PaystackPaymentController::class, 'initialize'])->name('payment.paystack.init');
@@ -95,6 +99,11 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         Route::get('/configurations', [AdminConfigurationController::class, 'index'])->name('admin.configurations.index');
         Route::post('/configurations/commission', [AdminConfigurationController::class, 'updateCommission'])->name('admin.configurations.commission');
         Route::post('/configurations/withdrawal', [AdminConfigurationController::class, 'updateWithdrawal'])->name('admin.configurations.withdrawal');
+
+        // Legal Clearance & Ownership Oversight
+        Route::get('/legal-clearance', [AdminLegalClearanceController::class, 'index'])->name('admin.legal.clearance.index');
+        Route::post('/legal-clearance/{property:uuid}/signoff', [AdminLegalClearanceController::class, 'signoff'])->name('admin.legal.clearance.signoff');
+        Route::post('/legal-clearance/{property:uuid}/hold', [AdminLegalClearanceController::class, 'hold'])->name('admin.legal.clearance.hold');
     });
 });
 

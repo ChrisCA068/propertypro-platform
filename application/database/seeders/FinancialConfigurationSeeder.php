@@ -63,7 +63,7 @@ class FinancialConfigurationSeeder extends Seeder
                 'uuid'                     => (string) Str::uuid(),
                 'currency'                 => 'NGN',
                 'version'                  => 1,
-                'min_withdrawal_amount'    => 25000.00,
+                'min_withdrawal_amount'    => 10000.00, // NGN 10,000 confirmed
                 'monthly_withdrawal_limit' => 50000000.00,
                 'flat_fee'                 => 500.00,
                 'percentage_fee_rate'      => 0.0100, // 1.00%

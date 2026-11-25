@@ -63,7 +63,7 @@ return new class extends Migration
             $table->id();
             $table->uuid('uuid')->unique();
             $table->foreignId('property_exit_id')->constrained('property_exits')->restrictOnDelete();
-            $table->foreignId('investment_id')->constrained('investments')->restrictOnDelete();
+            $table->foreignId('investment_id')->nullable()->constrained('investments')->nullOnDelete();
             $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
             $table->char('currency', 3);
             $table->decimal('acquisition_amount', 15, 2);

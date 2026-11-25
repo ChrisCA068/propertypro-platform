@@ -19,7 +19,7 @@ class CurrencySeeder extends Seeder
                 'symbol'               => '$',
                 'decimal_places'       => 2,
                 'is_enabled'           => true,
-                'is_default_reporting' => true,
+                'is_default_reporting' => false,
             ],
             [
                 'code'                 => 'NGN',
@@ -27,7 +27,7 @@ class CurrencySeeder extends Seeder
                 'symbol'               => '₦',
                 'decimal_places'       => 2,
                 'is_enabled'           => true,
-                'is_default_reporting' => false,
+                'is_default_reporting' => true,
             ],
             [
                 'code'                 => 'GBP',

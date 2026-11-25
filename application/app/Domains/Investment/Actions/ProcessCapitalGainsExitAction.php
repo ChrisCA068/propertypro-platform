@@ -10,6 +10,12 @@ use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\Investment\Models\InvestmentExitSettlement;
 use App\Domains\Investment\Models\PropertyExit;
+use App\Domains\Investment\Models\PropertyExitExpenseLine;
+use App\Domains\Investment\Models\PropertyExitTaxLine;
+use App\Domains\LegalOwnership\Enums\OwnershipStatus;
+use App\Domains\LegalOwnership\Enums\OwnershipTransactionType;
+use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
+use App\Domains\LegalOwnership\Models\PropertyOwnershipTransaction;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Models\Property;
 use App\Models\User;
@@ -23,14 +29,18 @@ class ProcessCapitalGainsExitAction
     ) {}
 
     /**
-     * Executes property exit liquidation, calculates gross capital gains, applies deductions,
-     * settles net proceeds to investors' multi-currency wallets, and creates balanced ledger entries.
+     * Executes property exit liquidation, calculates gross capital gains, applies itemized percentage
+     * expenses and taxes, allocates net proceeds using the Legal Ownership Register, and credits investor wallets.
      *
      * @param Property $property
      * @param array{
      *     exit_date: string,
-     *     gross_exit_valuation: float,
+     *     gross_exit_valuation?: float,
+     *     current_valuation?: float,
      *     total_deductions_expenses?: float,
+     *     expense_lines?: array<int, array{category_name: string, percentage_rate: float, amount?: float}>,
+     *     tax_lines?: array<int, array{tax_name: string, tax_rate_percent?: float, taxable_base_amount?: float, tax_amount: float}>,
+     *     tax_rule_reference?: string|null,
      *     notes?: string|null,
      * } $data
      * @param User $admin
@@ -41,6 +51,19 @@ class ProcessCapitalGainsExitAction
         return DB::transaction(function () use ($property, $data, $admin) {
             $lockedProperty = Property::lockForUpdate()->findOrFail($property->id);
 
+            // 1. Determine Valuation and Acquisition Cost
+            $exitValuation = (float) ($data['current_valuation'] ?? $data['gross_exit_valuation'] ?? 0.00);
+
+            // Check if there are legal ownership records on the property
+            $ownershipRecords = PropertyOwnershipRecord::where('property_id', $lockedProperty->id)
+                ->whereIn('status', [
+                    OwnershipStatus::LEGALLY_CONFIRMED->value,
+                    OwnershipStatus::PROPOSED->value,
+                    OwnershipStatus::PENDING_DOCUMENTATION->value,
+                ])
+                ->lockForUpdate()
+                ->get();
+
             // Fetch all allotted/active investments on this property
             $investments = Investment::where('property_id', $lockedProperty->id)
                 ->whereIn('status', [InvestmentStatus::ALLOTTED, InvestmentStatus::ACTIVE])
@@ -48,32 +71,101 @@ class ProcessCapitalGainsExitAction
                 ->get();
 
             $totalAcquisition = (float) $investments->sum('total_amount');
-            $grossValuation = (float) $data['gross_exit_valuation'];
-            $deductions = (float) ($data['total_deductions_expenses'] ?? 0.00);
+            if ($totalAcquisition === 0.00 && $ownershipRecords->isNotEmpty()) {
+                $totalAcquisition = (float) $ownershipRecords->sum('acquisition_value');
+            }
 
-            $grossCapitalGain = round($grossValuation - $totalAcquisition, 2);
-            $netDistributable = round($grossValuation - $deductions, 2);
+            // Gross Capital Gain or Loss: G = V_exit - C_acq
+            $grossGainOrLoss = round($exitValuation - $totalAcquisition, 2);
+
+            // 2. Process Itemized Percentage-Based Exit Expenses: E_total = Sum(r_i * V_exit)
+            $totalExpenses = 0.00;
+            $expenseLinesData = $data['expense_lines'] ?? [];
+
+            if (empty($expenseLinesData) && isset($data['total_deductions_expenses'])) {
+                // Backward-compatible single deduction line
+                $deductionAmount = (float) $data['total_deductions_expenses'];
+                $rate = $exitValuation > 0 ? round($deductionAmount / $exitValuation, 4) : 0.0000;
+                $expenseLinesData[] = [
+                    'category_name'   => 'General Exit & Closing Costs',
+                    'percentage_rate' => $rate,
+                    'amount'          => $deductionAmount,
+                ];
+                $totalExpenses = $deductionAmount;
+            } else {
+                foreach ($expenseLinesData as &$line) {
+                    $amount = isset($line['amount'])
+                        ? (float) $line['amount']
+                        : round($exitValuation * (float) $line['percentage_rate'], 2);
+                    $line['amount'] = $amount;
+                    $totalExpenses += $amount;
+                }
+                unset($line);
+            }
+            $totalExpenses = round($totalExpenses, 2);
+
+            // 3. Process Itemized Taxes: T_total = Sum(Taxes)
+            $totalTaxes = 0.00;
+            $taxLinesData = $data['tax_lines'] ?? [];
+            foreach ($taxLinesData as &$tLine) {
+                $taxAmount = (float) $tLine['tax_amount'];
+                $totalTaxes += $taxAmount;
+            }
+            unset($tLine);
+            $totalTaxes = round($totalTaxes, 2);
+
+            // 4. Net Distributable Proceeds: P_net = V_exit - E_total - T_total
+            $netDistributableProceeds = round($exitValuation - $totalExpenses - $totalTaxes, 2);
 
             $currency = $lockedProperty->currency;
 
-            // 1. Create Property Exit Record
+            // 5. Create Master Property Exit Record
             $propertyExit = PropertyExit::create([
                 'uuid'                       => (string) Str::uuid(),
                 'property_id'                => $lockedProperty->id,
                 'currency'                   => $currency,
                 'exit_date'                  => $data['exit_date'],
-                'gross_exit_valuation'       => $grossValuation,
+                'current_valuation'          => $exitValuation,
+                'total_acquisition_cost'     => $totalAcquisition,
+                'gross_gain_or_loss'         => $grossGainOrLoss,
+                'total_exit_expenses'        => $totalExpenses,
+                'total_taxes'                => $totalTaxes,
+                'gross_exit_valuation'       => $exitValuation,
                 'total_acquisition_value'    => $totalAcquisition,
-                'gross_capital_gain'         => $grossCapitalGain,
-                'total_deductions_expenses'  => $deductions,
-                'net_distributable_proceeds' => $netDistributable,
+                'gross_capital_gain'         => $grossGainOrLoss,
+                'total_deductions_expenses'  => round($totalExpenses + $totalTaxes, 2),
+                'net_distributable_proceeds' => $netDistributableProceeds,
+                'tax_rule_reference'         => $data['tax_rule_reference'] ?? null,
                 'status'                     => ExitStatus::SETTLED,
                 'approved_by_id'             => $admin->id,
                 'settled_at'                 => now(),
                 'notes'                      => $data['notes'] ?? null,
             ]);
 
-            // 2. Prepare Ledger Clearing Account for Property Liquidation
+            // Save Expense Lines
+            foreach ($expenseLinesData as $eLine) {
+                PropertyExitExpenseLine::create([
+                    'uuid'             => (string) Str::uuid(),
+                    'property_exit_id' => $propertyExit->id,
+                    'category_name'    => $eLine['category_name'],
+                    'percentage_rate'  => $eLine['percentage_rate'],
+                    'amount'           => $eLine['amount'],
+                ]);
+            }
+
+            // Save Tax Lines
+            foreach ($taxLinesData as $tLine) {
+                PropertyExitTaxLine::create([
+                    'uuid'                => (string) Str::uuid(),
+                    'property_exit_id'    => $propertyExit->id,
+                    'tax_name'            => $tLine['tax_name'],
+                    'tax_rate_percent'    => $tLine['tax_rate_percent'] ?? null,
+                    'taxable_base_amount' => $tLine['taxable_base_amount'] ?? $exitValuation,
+                    'tax_amount'          => $tLine['tax_amount'],
+                ]);
+            }
+
+            // 6. Prepare Ledger Clearing Account
             $liquidationClearing = $this->ledgerService->getOrCreateSystemAccount(
                 "SYS-EXIT-CLEARING-P{$lockedProperty->id}-{$currency}",
                 "Property Exit Settlement: {$lockedProperty->title} ({$currency})",
@@ -81,59 +173,137 @@ class ProcessCapitalGainsExitAction
                 $currency
             );
 
-            // 3. Calculate and distribute per-investor net proceeds
-            foreach ($investments as $inv) {
-                $ownershipPercentage = $totalAcquisition > 0
-                    ? round((float) $inv->total_amount / $totalAcquisition, 6)
-                    : 1.00;
+            // 7. Settle Proceeds to Investors based on Ownership Register or Allotted Investments
+            if ($ownershipRecords->isNotEmpty()) {
+                foreach ($ownershipRecords as $record) {
+                    $share = (float) $record->ownership_percentage / 100.0;
+                    $allocatedValuation = round($exitValuation * $share, 2);
+                    $allocatedGainLoss  = round($grossGainOrLoss * $share, 2);
+                    $allocatedExpenses  = round($totalExpenses * $share, 2);
+                    $allocatedTaxes     = round($totalTaxes * $share, 2);
+                    $netProceeds        = round($netDistributableProceeds * $share, 2);
 
-                $grossProceeds = round($grossValuation * $ownershipPercentage, 2);
-                $investorDeduction = round($deductions * $ownershipPercentage, 2);
-                $netProceeds = round($netDistributable * $ownershipPercentage, 2);
+                    $userWallet = $this->ledgerService->getOrCreateUserWallet($record->investor, $currency);
 
-                // Credit user wallet in double-entry ledger:
-                // Debit: Platform Liquidation Clearing (Asset decreases)
-                // Credit: Investor Wallet (Liability increases: user can now withdraw their net return!)
-                $userWallet = $this->ledgerService->getOrCreateUserWallet($inv->user, $currency);
+                    $journalEntry = $this->ledgerService->post(
+                        $currency,
+                        "Legal Exit Settlement for {$lockedProperty->title} (Cert: {$record->certificate_number})",
+                        [
+                            ['account' => $liquidationClearing, 'direction' => PostingDirection::DEBIT, 'amount' => $netProceeds],
+                            ['account' => $userWallet, 'direction' => PostingDirection::CREDIT, 'amount' => $netProceeds],
+                        ],
+                        PropertyExit::class,
+                        $propertyExit->id,
+                        $admin
+                    );
 
-                $journalEntry = $this->ledgerService->post(
-                    $currency,
-                    "Capital Gain Exit Settlement for {$lockedProperty->title} (Inv #{$inv->id})",
-                    [
-                        ['account' => $liquidationClearing, 'direction' => PostingDirection::DEBIT, 'amount' => $netProceeds],
-                        ['account' => $userWallet, 'direction' => PostingDirection::CREDIT, 'amount' => $netProceeds],
-                    ],
-                    PropertyExit::class,
-                    $propertyExit->id,
-                    $admin
-                );
+                    InvestmentExitSettlement::create([
+                        'uuid'                      => (string) Str::uuid(),
+                        'property_exit_id'          => $propertyExit->id,
+                        'ownership_record_id'       => $record->id,
+                        'investment_id'             => $record->investment_id,
+                        'user_id'                   => $record->user_id,
+                        'currency'                  => $currency,
+                        'certificate_number'        => $record->certificate_number,
+                        'acquisition_amount'        => $record->acquisition_value,
+                        'ownership_percentage'      => $record->ownership_percentage,
+                        'gross_proceeds'            => $allocatedValuation,
+                        'allocated_gross_valuation' => $allocatedValuation,
+                        'allocated_gain_or_loss'    => $allocatedGainLoss,
+                        'allocated_expenses'        => $allocatedExpenses,
+                        'allocated_taxes'           => $allocatedTaxes,
+                        'fees_deductions'           => round($allocatedExpenses + $allocatedTaxes, 2),
+                        'net_proceeds_payable'      => $netProceeds,
+                        'ledger_journal_entry_id'   => $journalEntry->id,
+                        'settled_at'                => now(),
+                    ]);
 
-                InvestmentExitSettlement::create([
-                    'uuid'                    => (string) Str::uuid(),
-                    'property_exit_id'        => $propertyExit->id,
-                    'investment_id'           => $inv->id,
-                    'user_id'                 => $inv->user_id,
-                    'currency'                => $currency,
-                    'acquisition_amount'      => $inv->total_amount,
-                    'ownership_percentage'    => $ownershipPercentage,
-                    'gross_proceeds'          => $grossProceeds,
-                    'fees_deductions'         => $investorDeduction,
-                    'net_proceeds_payable'    => $netProceeds,
-                    'ledger_journal_entry_id' => $journalEntry->id,
-                    'settled_at'              => now(),
-                ]);
+                    // Transition ownership record to TERMINATED (preserving historical title record)
+                    $record->update([
+                        'status'        => OwnershipStatus::TERMINATED,
+                        'terminated_at' => now(),
+                    ]);
 
-                // Transition investment to exited
-                $inv->update([
-                    'status'  => InvestmentStatus::EXITED,
-                    'exit_id' => $propertyExit->id,
-                ]);
+                    // Log exit transaction
+                    PropertyOwnershipTransaction::create([
+                        'uuid'                     => (string) Str::uuid(),
+                        'property_id'              => $lockedProperty->id,
+                        'from_ownership_record_id' => $record->id,
+                        'from_user_id'             => $record->user_id,
+                        'transaction_type'         => OwnershipTransactionType::EXIT_LIQUIDATION,
+                        'ownership_percentage'     => $record->ownership_percentage,
+                        'units_count'              => $record->units_count,
+                        'consideration_amount'     => $netProceeds,
+                        'currency'                 => $currency,
+                        'effective_date'           => now()->toDateString(),
+                        'performed_by_id'          => $admin->id,
+                        'audit_notes'              => "Exit liquidation payout of {$netProceeds} {$currency} for Certificate {$record->certificate_number}.",
+                    ]);
+
+                    if ($record->investment) {
+                        $record->investment->update([
+                            'status'  => InvestmentStatus::EXITED,
+                            'exit_id' => $propertyExit->id,
+                        ]);
+                    }
+                }
+            } else {
+                // Fallback for direct investment orders
+                foreach ($investments as $inv) {
+                    $ownershipPercentage = $totalAcquisition > 0
+                        ? round((float) $inv->total_amount / $totalAcquisition, 6)
+                        : 1.00;
+
+                    $grossProceeds     = round($exitValuation * $ownershipPercentage, 2);
+                    $allocatedGainLoss = round($grossGainOrLoss * $ownershipPercentage, 2);
+                    $allocatedExpenses = round($totalExpenses * $ownershipPercentage, 2);
+                    $allocatedTaxes    = round($totalTaxes * $ownershipPercentage, 2);
+                    $netProceeds       = round($netDistributableProceeds * $ownershipPercentage, 2);
+
+                    $userWallet = $this->ledgerService->getOrCreateUserWallet($inv->user, $currency);
+
+                    $journalEntry = $this->ledgerService->post(
+                        $currency,
+                        "Capital Gain Exit Settlement for {$lockedProperty->title} (Inv #{$inv->id})",
+                        [
+                            ['account' => $liquidationClearing, 'direction' => PostingDirection::DEBIT, 'amount' => $netProceeds],
+                            ['account' => $userWallet, 'direction' => PostingDirection::CREDIT, 'amount' => $netProceeds],
+                        ],
+                        PropertyExit::class,
+                        $propertyExit->id,
+                        $admin
+                    );
+
+                    InvestmentExitSettlement::create([
+                        'uuid'                      => (string) Str::uuid(),
+                        'property_exit_id'          => $propertyExit->id,
+                        'investment_id'             => $inv->id,
+                        'user_id'                   => $inv->user_id,
+                        'currency'                  => $currency,
+                        'acquisition_amount'        => $inv->total_amount,
+                        'ownership_percentage'      => round($ownershipPercentage * 100, 6),
+                        'gross_proceeds'            => $grossProceeds,
+                        'allocated_gross_valuation' => $grossProceeds,
+                        'allocated_gain_or_loss'    => $allocatedGainLoss,
+                        'allocated_expenses'        => $allocatedExpenses,
+                        'allocated_taxes'           => $allocatedTaxes,
+                        'fees_deductions'           => round($allocatedExpenses + $allocatedTaxes, 2),
+                        'net_proceeds_payable'      => $netProceeds,
+                        'ledger_journal_entry_id'   => $journalEntry->id,
+                        'settled_at'                => now(),
+                    ]);
+
+                    $inv->update([
+                        'status'  => InvestmentStatus::EXITED,
+                        'exit_id' => $propertyExit->id,
+                    ]);
+                }
             }
 
-            // 4. Mark Property Exited
+            // 8. Mark Property Exited
             $lockedProperty->update(['status' => PropertyStatus::EXITED]);
 
-            return $propertyExit;
+            return $propertyExit->fresh(['settlements', 'expenseLines', 'taxLines']);
         });
     }
 }

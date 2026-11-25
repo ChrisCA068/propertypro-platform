@@ -24,11 +24,17 @@ class PropertyExit extends Model
         'property_id',
         'currency',
         'exit_date',
+        'current_valuation',
+        'total_acquisition_cost',
+        'gross_gain_or_loss',
+        'total_exit_expenses',
+        'total_taxes',
         'gross_exit_valuation',
         'total_acquisition_value',
         'gross_capital_gain',
         'total_deductions_expenses',
         'net_distributable_proceeds',
+        'tax_rule_reference',
         'status',
         'approved_by_id',
         'settled_at',
@@ -39,6 +45,11 @@ class PropertyExit extends Model
     {
         return [
             'exit_date'                  => 'date',
+            'current_valuation'          => 'decimal:2',
+            'total_acquisition_cost'     => 'decimal:2',
+            'gross_gain_or_loss'         => 'decimal:2',
+            'total_exit_expenses'        => 'decimal:2',
+            'total_taxes'                => 'decimal:2',
             'gross_exit_valuation'       => 'decimal:2',
             'total_acquisition_value'    => 'decimal:2',
             'gross_capital_gain'         => 'decimal:2',
@@ -77,5 +88,15 @@ class PropertyExit extends Model
     public function settlements(): HasMany
     {
         return $this->hasMany(InvestmentExitSettlement::class);
+    }
+
+    public function expenseLines(): HasMany
+    {
+        return $this->hasMany(PropertyExitExpenseLine::class, 'property_exit_id');
+    }
+
+    public function taxLines(): HasMany
+    {
+        return $this->hasMany(PropertyExitTaxLine::class, 'property_exit_id');
     }
 }

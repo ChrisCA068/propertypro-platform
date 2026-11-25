@@ -4,6 +4,7 @@ namespace App\Domains\Investment\Models;
 
 use App\Domains\Financial\Models\Currency;
 use App\Domains\Financial\Models\LedgerJournalEntry;
+use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,12 +21,18 @@ class InvestmentExitSettlement extends Model
     protected $fillable = [
         'uuid',
         'property_exit_id',
+        'ownership_record_id',
         'investment_id',
         'user_id',
         'currency',
+        'certificate_number',
         'acquisition_amount',
         'ownership_percentage',
         'gross_proceeds',
+        'allocated_gross_valuation',
+        'allocated_gain_or_loss',
+        'allocated_expenses',
+        'allocated_taxes',
         'fees_deductions',
         'net_proceeds_payable',
         'ledger_journal_entry_id',
@@ -35,12 +42,16 @@ class InvestmentExitSettlement extends Model
     protected function casts(): array
     {
         return [
-            'acquisition_amount'   => 'decimal:2',
-            'ownership_percentage' => 'decimal:4',
-            'gross_proceeds'       => 'decimal:2',
-            'fees_deductions'      => 'decimal:2',
-            'net_proceeds_payable' => 'decimal:2',
-            'settled_at'           => 'datetime',
+            'acquisition_amount'        => 'decimal:2',
+            'ownership_percentage'      => 'decimal:6',
+            'gross_proceeds'            => 'decimal:2',
+            'allocated_gross_valuation' => 'decimal:2',
+            'allocated_gain_or_loss'    => 'decimal:2',
+            'allocated_expenses'        => 'decimal:2',
+            'allocated_taxes'           => 'decimal:2',
+            'fees_deductions'           => 'decimal:2',
+            'net_proceeds_payable'      => 'decimal:2',
+            'settled_at'                => 'datetime',
         ];
     }
 
@@ -57,6 +68,11 @@ class InvestmentExitSettlement extends Model
     public function propertyExit(): BelongsTo
     {
         return $this->belongsTo(PropertyExit::class);
+    }
+
+    public function ownershipRecord(): BelongsTo
+    {
+        return $this->belongsTo(PropertyOwnershipRecord::class, 'ownership_record_id');
     }
 
     public function investment(): BelongsTo

@@ -12,18 +12,18 @@ beforeEach(function () {
     $this->seed(CurrencySeeder::class);
 });
 
-test('currency seeder creates supported currencies with usd as default reporting currency', function () {
+test('currency seeder creates supported currencies with ngn as default reporting currency', function () {
     expect(Currency::count())->toBe(4);
-
-    $usd = Currency::find('USD');
-    expect($usd)->not->toBeNull()
-        ->and($usd->is_default_reporting)->toBeTrue()
-        ->and($usd->decimal_places)->toBe(2);
 
     $ngn = Currency::find('NGN');
     expect($ngn)->not->toBeNull()
-        ->and($ngn->is_default_reporting)->toBeFalse()
+        ->and($ngn->is_default_reporting)->toBeTrue()
         ->and($ngn->symbol)->toBe('₦');
+
+    $usd = Currency::find('USD');
+    expect($usd)->not->toBeNull()
+        ->and($usd->is_default_reporting)->toBeFalse()
+        ->and($usd->decimal_places)->toBe(2);
 });
 
 test('super admin can publish versioned commission configuration', function () {
