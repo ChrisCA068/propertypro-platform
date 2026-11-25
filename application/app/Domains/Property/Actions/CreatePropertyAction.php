@@ -66,7 +66,7 @@ class CreatePropertyAction
                 : OwnershipStructure::DIRECT_DEED_OF_ASSIGNMENT,
             'total_legal_ownership_percent'     => 100.000000,
             'allocated_legal_ownership_percent' => 0.000000,
-            'legal_clearance_status'            => $data['legal_clearance_status'] ?? LegalClearanceStatus::PENDING_DUE_DILIGENCE,
+            'legal_clearance_status'            => LegalClearanceStatus::PENDING_DUE_DILIGENCE,
             'status'                            => $data['status'] ?? PropertyStatus::DRAFT,
             'currency'                          => $data['currency'] ?? 'NGN',
             'price_total'                       => $priceTotal,

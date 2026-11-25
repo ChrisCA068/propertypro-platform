@@ -4,6 +4,7 @@ use App\Domains\Investment\Actions\CompleteInvestmentPaymentAction;
 use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Events\InvestmentAllottedEvent;
 use App\Domains\Investment\Models\Investment;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\Payment\Actions\ReviewOfflinePaymentAction;
 use App\Domains\Payment\Actions\SubmitOfflinePaymentAction;
 use App\Domains\Payment\Enums\PaymentMethod;
@@ -36,10 +37,11 @@ test('paystack webhook verified event allots investment and posts to double-entr
         'uuid'                  => (string) Str::uuid(),
         'title'                 => 'Silverstone Heights',
         'slug'                  => 'silverstone-heights',
-        'property_type'         => PropertyType::RESIDENTIAL,
-        'investment_model'      => InvestmentModel::FRACTIONAL,
-        'status'                => PropertyStatus::ACTIVE,
-        'currency'              => 'USD',
+        'property_type'          => PropertyType::RESIDENTIAL,
+        'investment_model'       => InvestmentModel::FRACTIONAL,
+        'status'                 => PropertyStatus::ACTIVE,
+        'legal_clearance_status' => LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE,
+        'currency'               => 'USD',
         'price_total'           => 100000.00,
         'price_per_unit'        => 1000.00,
         'total_units'           => 100,
@@ -115,10 +117,11 @@ test('offline bank transfer submission creates pending verification payment and 
         'uuid'                  => (string) Str::uuid(),
         'title'                 => 'Marina Palms',
         'slug'                  => 'marina-palms',
-        'property_type'         => PropertyType::RESIDENTIAL,
-        'investment_model'      => InvestmentModel::FRACTIONAL,
-        'status'                => PropertyStatus::ACTIVE,
-        'currency'              => 'USD',
+        'property_type'          => PropertyType::RESIDENTIAL,
+        'investment_model'       => InvestmentModel::FRACTIONAL,
+        'status'                 => PropertyStatus::ACTIVE,
+        'legal_clearance_status' => LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE,
+        'currency'               => 'USD',
         'price_total'           => 50000.00,
         'price_per_unit'        => 500.00,
         'total_units'           => 100,
@@ -174,10 +177,11 @@ test('admin offline payment review verifies payment or cancels investment restor
         'uuid'                  => (string) Str::uuid(),
         'title'                 => 'Grand Tower',
         'slug'                  => 'grand-tower',
-        'property_type'         => PropertyType::COMMERCIAL,
-        'investment_model'      => InvestmentModel::FRACTIONAL,
-        'status'                => PropertyStatus::ACTIVE,
-        'currency'              => 'USD',
+        'property_type'          => PropertyType::COMMERCIAL,
+        'investment_model'       => InvestmentModel::FRACTIONAL,
+        'status'                 => PropertyStatus::ACTIVE,
+        'legal_clearance_status' => LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE,
+        'currency'               => 'USD',
         'price_total'           => 100000.00,
         'price_per_unit'        => 1000.00,
         'total_units'           => 100,

@@ -28,6 +28,7 @@ class PropertyInspection extends Model
         'admin_notes',
         'confirmed_by_id',
         'confirmed_at',
+        'assigned_guide_id',
     ];
 
     protected function casts(): array
@@ -63,5 +64,10 @@ class PropertyInspection extends Model
     public function confirmedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by_id');
+    }
+
+    public function assignedGuide(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_guide_id');
     }
 }

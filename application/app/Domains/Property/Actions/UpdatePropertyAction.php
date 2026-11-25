@@ -2,6 +2,7 @@
 
 namespace App\Domains\Property\Actions;
 
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Models\Property;
 
@@ -13,9 +14,23 @@ class UpdatePropertyAction
      * @param Property $property
      * @param array<string, mixed> $data
      * @return Property
+     * @throws PropertyLegalClearanceException
      */
     public function execute(Property $property, array $data): Property
     {
+        // Prevent bypassing PropertyLegalClearanceService via general property update
+        if (isset($data['legal_clearance_status'])) {
+            $proposedStatus = is_object($data['legal_clearance_status'])
+                ? $data['legal_clearance_status']->value
+                : (string) $data['legal_clearance_status'];
+
+            if ($proposedStatus !== $property->legal_clearance_status->value) {
+                throw new PropertyLegalClearanceException(
+                    'Property legal clearance status cannot be modified via standard property update. Use PropertyLegalClearanceService.'
+                );
+            }
+        }
+
         $fillable = [
             'title',
             'property_type',

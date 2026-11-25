@@ -5,6 +5,8 @@ namespace App\Domains\Payment\Actions;
 use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Investment\Actions\CompleteInvestmentPaymentAction;
 use App\Domains\Investment\Enums\InvestmentStatus;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Payment\Enums\PaymentStatus;
 use App\Domains\Payment\Models\Payment;
 use App\Domains\Property\Models\Property;
@@ -36,6 +38,14 @@ class ReviewOfflinePaymentAction
             }
 
             if ($approved) {
+                $investment = $lockedPayment->investment;
+                $investment->loadMissing('property');
+                if ($investment->property && $investment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+                    throw new PropertyLegalClearanceException(
+                        "Cannot approve offline payment: property [{$investment->property->title}] is in clearance status '{$investment->property->legal_clearance_status->value}' and is not cleared for fractional sale."
+                    );
+                }
+
                 $lockedPayment->update([
                     'status'         => PaymentStatus::VERIFIED,
                     'reviewed_by_id' => $admin->id,

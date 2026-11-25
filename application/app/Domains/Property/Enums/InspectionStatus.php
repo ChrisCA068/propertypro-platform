@@ -33,4 +33,23 @@ enum InspectionStatus: string
     {
         return in_array($this, [self::PENDING, self::CONFIRMED], true);
     }
+
+    public function isTerminal(): bool
+    {
+        return in_array($this, [self::ATTENDED, self::CANCELLED], true);
+    }
+
+    public function canTransitionTo(self $target): bool
+    {
+        if ($this === $target) {
+            return true;
+        }
+
+        return match ($this) {
+            self::PENDING   => in_array($target, [self::CONFIRMED, self::CANCELLED], true),
+            self::CONFIRMED => in_array($target, [self::ATTENDED, self::CANCELLED], true),
+            self::ATTENDED  => false,
+            self::CANCELLED => false,
+        };
+    }
 }

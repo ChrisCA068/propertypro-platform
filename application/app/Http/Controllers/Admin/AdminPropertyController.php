@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domains\Financial\Models\Currency;
 use App\Domains\LegalOwnership\Enums\OwnershipStructure;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Property\Actions\CreatePropertyAction;
 use App\Domains\Property\Actions\UpdatePropertyAction;
 use App\Domains\Property\Enums\InvestmentModel;
@@ -150,9 +151,13 @@ class AdminPropertyController extends Controller
             'features'                => ['nullable', 'array'],
         ]);
 
-        $this->updateAction->execute($property, $validated);
+        try {
+            $this->updateAction->execute($property, $validated);
 
-        return redirect()->back()->with('success', "Property [{$property->title}] updated successfully.");
+            return redirect()->back()->with('success', "Property [{$property->title}] updated successfully.");
+        } catch (PropertyLegalClearanceException $e) {
+            return redirect()->back()->withErrors(['property' => $e->getMessage()]);
+        }
     }
 
     /**

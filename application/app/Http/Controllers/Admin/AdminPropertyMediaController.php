@@ -27,7 +27,7 @@ class AdminPropertyMediaController extends Controller
             'media_type'   => ['required', Rule::enum(MediaType::class)],
             'title'        => ['nullable', 'string', 'max:255'],
             'file'         => ['nullable', 'file', 'max:20480', 'mimes:jpg,jpeg,png,webp,pdf,mp4'],
-            'external_url' => ['nullable', 'url', 'max:500'],
+            'external_url' => ['nullable', 'url', 'starts_with:https://', 'max:500'],
             'is_featured'  => ['nullable', 'boolean'],
             'sort_order'   => ['nullable', 'integer', 'min:0'],
         ]);

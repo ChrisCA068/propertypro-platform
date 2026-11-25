@@ -6,6 +6,8 @@ use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Exceptions\InsufficientPropertyUnitsException;
 use App\Domains\Investment\Exceptions\PropertyNotInvestableException;
 use App\Domains\Investment\Models\Investment;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Property\Enums\InvestmentModel;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Models\Property;
@@ -35,6 +37,14 @@ class CreateInvestmentOrderAction
         return DB::transaction(function () use ($user, $property, $unitsCount, $preferredModel) {
             $lockedProperty = Property::lockForUpdate()->findOrFail($property->id);
 
+            // 1. Separate transaction control: Assert property has legal clearance for fractional sale
+            if ($lockedProperty->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+                throw new PropertyLegalClearanceException(
+                    "Property [{$lockedProperty->title}] is currently '{$lockedProperty->legal_clearance_status->value}' and has not completed legal due diligence for fractional investment."
+                );
+            }
+
+            // 2. Separate visibility/listing control: Assert property status is open for investment
             if (! $lockedProperty->status->isInvestable()) {
                 throw new PropertyNotInvestableException("Property [{$lockedProperty->title}] is currently {$lockedProperty->status->value} and not open for investment.");
             }

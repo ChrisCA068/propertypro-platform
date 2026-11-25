@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Property;
 
+use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Property\Actions\SchedulePropertyInspectionAction;
 use App\Domains\Property\Enums\InspectionStatus;
 use App\Domains\Property\Exceptions\InvalidInspectionBookingException;
@@ -10,6 +11,7 @@ use App\Domains\Property\Models\PropertyInspection;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -65,12 +67,29 @@ class PropertyInspectionController extends Controller
             abort(403, 'Unauthorized access to this inspection record.');
         }
 
-        if (! $inspection->status->isCancellable()) {
-            return redirect()->back()->withErrors(['inspection' => 'This inspection cannot be cancelled in its current state.']);
-        }
+        return DB::transaction(function () use ($request, $inspection) {
+            $locked = PropertyInspection::where('id', $inspection->id)->lockForUpdate()->firstOrFail();
 
-        $inspection->update(['status' => InspectionStatus::CANCELLED]);
+            if (! $locked->status->isCancellable()) {
+                return redirect()->back()->withErrors(['inspection' => "Inspection in status '{$locked->status->value}' cannot be cancelled."]);
+            }
 
-        return redirect()->back()->with('success', 'Inspection appointment cancelled successfully.');
+            $oldStatus = $locked->status;
+            $locked->update(['status' => InspectionStatus::CANCELLED]);
+
+            AuditLog::create([
+                'actor_id'    => $request->user()->id,
+                'action'      => 'inspection.cancelled',
+                'entity_type' => PropertyInspection::class,
+                'entity_id'   => $locked->id,
+                'old_values'  => ['status' => $oldStatus->value],
+                'new_values'  => ['status' => InspectionStatus::CANCELLED->value],
+                'ip_address'  => $request->ip(),
+                'user_agent'  => $request->userAgent(),
+                'created_at'  => now(),
+            ]);
+
+            return redirect()->back()->with('success', 'Inspection appointment cancelled successfully.');
+        });
     }
 }

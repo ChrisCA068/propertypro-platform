@@ -4,6 +4,8 @@ namespace App\Domains\Payment\Actions;
 
 use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Models\Investment;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Payment\Enums\PaymentMethod;
 use App\Domains\Payment\Enums\PaymentStatus;
 use App\Domains\Payment\Models\Payment;
@@ -30,6 +32,13 @@ class SubmitOfflinePaymentAction
      */
     public function execute(Investment $investment, User $user, array $data, UploadedFile $receiptFile): Payment
     {
+        $investment->loadMissing('property');
+        if ($investment->property && $investment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+            throw new PropertyLegalClearanceException(
+                "Property [{$investment->property->title}] has not received legal clearance for fractional sale."
+            );
+        }
+
         return DB::transaction(function () use ($investment, $user, $data, $receiptFile) {
             $path = $receiptFile->store('payments/receipts', 'local');
             $idempotencyKey = hash('sha256', "offline-pay-{$investment->id}-{$data['bank_reference']}-{$user->id}");

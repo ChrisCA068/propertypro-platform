@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Investor;
 
 use App\Domains\Investment\Actions\CreateInvestmentOrderAction;
+use App\Domains\Investment\Exceptions\InsufficientPropertyUnitsException;
+use App\Domains\Investment\Exceptions\PropertyNotInvestableException;
 use App\Domains\Investment\Models\Investment;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Property\Enums\InvestmentModel;
 use App\Domains\Property\Models\Property;
 use App\Http\Controllers\Controller;
@@ -32,14 +35,18 @@ class InvestmentController extends Controller
             ? InvestmentModel::from($validated['investment_model'])
             : null;
 
-        $investment = $this->orderAction->execute(
-            $request->user(),
-            $property,
-            (int) $validated['units_count'],
-            $preferredModel
-        );
+        try {
+            $investment = $this->orderAction->execute(
+                $request->user(),
+                $property,
+                (int) $validated['units_count'],
+                $preferredModel
+            );
 
-        return redirect()->route('investor.checkout', ['investment' => $investment->uuid]);
+            return redirect()->route('investor.checkout', ['investment' => $investment->uuid]);
+        } catch (PropertyLegalClearanceException|PropertyNotInvestableException|InsufficientPropertyUnitsException $e) {
+            return redirect()->back()->withErrors(['investment' => $e->getMessage()]);
+        }
     }
 
     /**

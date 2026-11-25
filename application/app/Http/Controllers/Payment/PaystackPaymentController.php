@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Payment;
 
 use App\Domains\Investment\Models\Investment;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Payment\Services\PaystackGatewayService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +23,13 @@ class PaystackPaymentController extends Controller
     public function initialize(Request $request, Investment $investment): JsonResponse
     {
         abort_unless($investment->user_id === $request->user()->id, 403);
+
+        $investment->loadMissing('property');
+        if ($investment->property && $investment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+            return response()->json([
+                'message' => 'Property has not completed legal due diligence and is not cleared for fractional sale.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         $callbackUrl = route('investor.portfolio');
         $payment = $this->paystackService->initializePayment($investment, $request->user(), $callbackUrl);

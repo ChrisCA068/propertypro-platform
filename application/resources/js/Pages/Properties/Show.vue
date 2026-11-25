@@ -91,6 +91,7 @@ const submitInspection = () => {
                                     <a
                                         :href="property.media[selectedMediaIndex].external_url"
                                         target="_blank"
+                                        rel="noopener noreferrer"
                                         class="inline-block px-4 py-2 bg-indigo-600 rounded-xl text-xs font-bold hover:bg-indigo-500"
                                     >
                                         Open 3D Virtual Tour / Video &rarr;

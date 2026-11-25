@@ -115,7 +115,7 @@ class Property extends Model
 
     public function media(): HasMany
     {
-        return $this->hasMany(PropertyMedia::class)->orderBy('sort_order');
+        return $this->hasMany(PropertyMedia::class)->orderByDesc('is_featured')->orderBy('sort_order');
     }
 
     public function ownershipRecords(): HasMany

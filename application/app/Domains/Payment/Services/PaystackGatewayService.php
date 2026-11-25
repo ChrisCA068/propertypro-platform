@@ -4,6 +4,8 @@ namespace App\Domains\Payment\Services;
 
 use App\Domains\Investment\Actions\CompleteInvestmentPaymentAction;
 use App\Domains\Investment\Models\Investment;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Payment\Enums\PaymentMethod;
 use App\Domains\Payment\Enums\PaymentStatus;
 use App\Domains\Payment\Exceptions\InvalidPaymentWebhookException;
@@ -24,6 +26,11 @@ class PaystackGatewayService
      */
     public function initializePayment(Investment $investment, User $user, string $callbackUrl): Payment
     {
+        $investment->loadMissing('property');
+        if ($investment->property && $investment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+            throw new PropertyLegalClearanceException("Property [{$investment->property->title}] has not received legal clearance for fractional sale.");
+        }
+
         $reference = 'PPRO-' . $investment->id . '-' . strtoupper(Str::random(10));
         $idempotencyKey = hash('sha256', "paystack-init-{$investment->id}-{$user->id}-{$reference}");
 
@@ -138,7 +145,19 @@ class PaystackGatewayService
                     return $payment; // Idempotent: already processed
                 }
 
-                // 2. Validate Payment Status in Webhook Payload
+                // 2. Validate Legal Due Diligence Clearance
+                $payment->loadMissing('investment.property');
+                if ($payment->investment && $payment->investment->property && $payment->investment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+                    $payment->update([
+                        'status'                    => PaymentStatus::FAILED,
+                        'paystack_response_payload' => $data,
+                    ]);
+                    throw new InvalidPaymentWebhookException(
+                        "Payment rejected: property [{$payment->investment->property->title}] has not received legal clearance for fractional sale."
+                    );
+                }
+
+                // 3. Validate Payment Status in Webhook Payload
                 $status = $data['status'] ?? 'success';
                 if ($status !== 'success') {
                     $payment->update([
@@ -148,21 +167,22 @@ class PaystackGatewayService
                     throw new InvalidPaymentWebhookException("Webhook transaction status is '{$status}', expected 'success'.");
                 }
 
-                // 3. Validate Payment Amount in Subunits (kobo/cents)
+                // 4. Validate Payment Amount in Subunits (kobo/cents) - Strict exact match
                 $expectedSubunits = (int) round($payment->amount * 100);
                 $receivedSubunits = (int) ($data['amount'] ?? 0);
 
-                if ($receivedSubunits < $expectedSubunits) {
+                if ($receivedSubunits !== $expectedSubunits) {
                     $payment->update([
                         'status'                    => PaymentStatus::FAILED,
                         'paystack_response_payload' => $data,
                     ]);
+                    $desc = $receivedSubunits < $expectedSubunits ? 'Underpaid transaction' : 'Overpaid transaction';
                     throw new InvalidPaymentWebhookException(
-                        "Underpaid transaction: expected {$expectedSubunits} subunits, received {$receivedSubunits} subunits."
+                        "{$desc}: expected {$expectedSubunits} subunits, received {$receivedSubunits} subunits."
                     );
                 }
 
-                // 4. Validate Currency Match
+                // 5. Validate Currency Match
                 $receivedCurrency = strtoupper($data['currency'] ?? '');
                 $expectedCurrency = strtoupper($payment->currency);
 
@@ -176,16 +196,19 @@ class PaystackGatewayService
                     );
                 }
 
-                // 5. Server-to-Server Verification (when configured)
+                // 6. Server-to-Server Verification (when configured)
                 if (config('services.paystack.secret_key') && ! app()->environment('testing')) {
                     $upstream = $this->verifyTransactionWithPaystack($reference);
-                    if (($upstream['status'] ?? false) !== true || ($upstream['data']['status'] ?? '') !== 'success') {
+                    if (($upstream['status'] ?? false) !== true
+                        || ($upstream['data']['status'] ?? '') !== 'success'
+                        || (int) ($upstream['data']['amount'] ?? 0) !== $expectedSubunits
+                        || strtoupper($upstream['data']['currency'] ?? '') !== $expectedCurrency) {
                         $payment->update(['status' => PaymentStatus::FAILED]);
-                        throw new InvalidPaymentWebhookException("Upstream server-to-server transaction verification failed.");
+                        throw new InvalidPaymentWebhookException("Upstream server-to-server transaction verification failed: status, amount or currency mismatch.");
                     }
                 }
 
-                // 6. Transition to Verified
+                // 7. Transition to Verified
                 $payment->update([
                     'status'                    => PaymentStatus::VERIFIED,
                     'paystack_channel'          => $data['channel'] ?? null,
@@ -193,7 +216,7 @@ class PaystackGatewayService
                     'paystack_verified_at'      => now(),
                 ]);
 
-                // 7. Allot investment, allocate legal ownership interest, and record double-entry postings
+                // 8. Allot investment, allocate legal ownership interest, and record double-entry postings
                 $this->completeAction->execute($payment);
 
                 return $payment;

@@ -6,6 +6,7 @@ import { ref } from 'vue';
 const props = defineProps({
     inspections: Object,
     properties: Array,
+    guides: Array,
     statuses: Array,
     filters: Object,
 });
@@ -19,6 +20,7 @@ const selectedInspection = ref(null);
 const updateForm = useForm({
     status: '',
     admin_notes: '',
+    assigned_guide_id: null,
 });
 
 const applyFilters = () => {
@@ -36,6 +38,7 @@ const openStatusModal = (insp) => {
     selectedInspection.value = insp;
     updateForm.status = insp.status;
     updateForm.admin_notes = insp.admin_notes || '';
+    updateForm.assigned_guide_id = insp.assigned_guide_id || null;
 };
 
 const submitStatusUpdate = () => {
@@ -214,6 +217,17 @@ const submitStatusUpdate = () => {
                             <option value="confirmed">Confirmed</option>
                             <option value="attended">Attended</option>
                             <option value="cancelled">Cancelled</option>
+                        </select>
+                    </div>
+
+                    <div v-if="guides && guides.length > 0">
+                        <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Assign Site Guide</label>
+                        <select
+                            v-model="updateForm.assigned_guide_id"
+                            class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500"
+                        >
+                            <option :value="null">-- No Guide Assigned --</option>
+                            <option v-for="g in guides" :key="g.id" :value="g.id">{{ g.name }} ({{ g.email }})</option>
                         </select>
                     </div>
 

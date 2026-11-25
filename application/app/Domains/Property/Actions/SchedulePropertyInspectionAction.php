@@ -2,6 +2,7 @@
 
 namespace App\Domains\Property\Actions;
 
+use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Auth\Enums\AccountStatus;
 use App\Domains\Property\Enums\InspectionStatus;
 use App\Domains\Property\Exceptions\InvalidInspectionBookingException;
@@ -9,6 +10,8 @@ use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyInspection;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class SchedulePropertyInspectionAction
@@ -41,28 +44,59 @@ class SchedulePropertyInspectionAction
 
         $timeSlot = (string) $data['time_slot'];
 
-        // 3. Prevent duplicate active booking for the same user and property on the same date
-        $existing = PropertyInspection::where('property_id', $property->id)
-            ->where('user_id', $user->id)
-            ->whereDate('inspection_date', $date->toDateString())
-            ->whereIn('status', [InspectionStatus::PENDING, InspectionStatus::CONFIRMED])
-            ->exists();
-
-        if ($existing) {
-            throw new InvalidInspectionBookingException('You already have an active inspection booking scheduled for this property on this date.');
-        }
-
         $attendees = isset($data['attendees_count']) ? max(1, (int) $data['attendees_count']) : 1;
 
-        return PropertyInspection::create([
-            'uuid'            => (string) Str::uuid(),
-            'property_id'     => $property->id,
-            'user_id'         => $user->id,
-            'inspection_date' => $date->toDateString(),
-            'time_slot'       => $timeSlot,
-            'attendees_count' => $attendees,
-            'status'          => InspectionStatus::PENDING,
-            'notes'           => $data['notes'] ?? null,
-        ]);
+        try {
+            return DB::transaction(function () use ($property, $user, $date, $timeSlot, $attendees, $data) {
+                // 3. Prevent duplicate active booking with pessimistic row lock
+                $existing = PropertyInspection::where('property_id', $property->id)
+                    ->where('user_id', $user->id)
+                    ->whereDate('inspection_date', $date->toDateString())
+                    ->whereIn('status', [InspectionStatus::PENDING, InspectionStatus::CONFIRMED])
+                    ->lockForUpdate()
+                    ->exists();
+
+                if ($existing) {
+                    throw new InvalidInspectionBookingException('You already have an active inspection booking scheduled for this property on this date.');
+                }
+
+                $inspection = PropertyInspection::create([
+                    'uuid'            => (string) Str::uuid(),
+                    'property_id'     => $property->id,
+                    'user_id'         => $user->id,
+                    'inspection_date' => $date->toDateString(),
+                    'time_slot'       => $timeSlot,
+                    'attendees_count' => $attendees,
+                    'status'          => InspectionStatus::PENDING,
+                    'notes'           => $data['notes'] ?? null,
+                ]);
+
+                // 4. Audit Log
+                AuditLog::create([
+                    'actor_id'    => $user->id,
+                    'action'      => 'inspection.created',
+                    'entity_type' => PropertyInspection::class,
+                    'entity_id'   => $inspection->id,
+                    'old_values'  => null,
+                    'new_values'  => [
+                        'uuid'            => $inspection->uuid,
+                        'property_id'     => $property->id,
+                        'user_id'         => $user->id,
+                        'inspection_date' => $date->toDateString(),
+                        'time_slot'       => $timeSlot,
+                        'attendees_count' => $attendees,
+                        'status'          => InspectionStatus::PENDING->value,
+                    ],
+                    'ip_address'  => request()?->ip(),
+                    'user_agent'  => request()?->userAgent(),
+                    'created_at'  => now(),
+                ]);
+
+                return $inspection;
+            });
+        } catch (QueryException $e) {
+            // Catches database-level unique constraint collision under concurrent race conditions
+            throw new InvalidInspectionBookingException('You already have an active inspection booking scheduled for this property on this date.');
+        }
     }
 }

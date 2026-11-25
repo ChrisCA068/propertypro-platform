@@ -6,6 +6,7 @@ use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Exceptions\InsufficientPropertyUnitsException;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\Investment\Models\PropertyExit;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\Property\Enums\InvestmentModel;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Enums\PropertyType;
@@ -27,10 +28,11 @@ test('creating fractional investment order pessimistically decrements units and 
         'uuid'                  => (string) Str::uuid(),
         'title'                 => 'Austin Innovation Tower',
         'slug'                  => 'austin-innovation-tower',
-        'property_type'         => PropertyType::COMMERCIAL,
-        'investment_model'      => InvestmentModel::FRACTIONAL,
-        'status'                => PropertyStatus::ACTIVE,
-        'currency'              => 'USD',
+        'property_type'          => PropertyType::COMMERCIAL,
+        'investment_model'       => InvestmentModel::FRACTIONAL,
+        'status'                 => PropertyStatus::ACTIVE,
+        'legal_clearance_status' => LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE,
+        'currency'               => 'USD',
         'price_total'           => 10000.00,
         'price_per_unit'        => 1000.00,
         'total_units'           => 10,

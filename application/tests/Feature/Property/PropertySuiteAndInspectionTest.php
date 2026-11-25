@@ -1,21 +1,56 @@
 <?php
 
+use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Auth\Enums\AccountStatus;
+use App\Domains\Investment\Actions\CompleteInvestmentPaymentAction;
+use App\Domains\Investment\Actions\CreateInvestmentOrderAction;
+use App\Domains\Investment\Enums\InvestmentStatus;
+use App\Domains\Investment\Models\Investment;
+use App\Domains\KYC\Enums\KycStatus;
+use App\Domains\KYC\Models\KycProfile;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Enums\OwnershipStructure;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
+use App\Domains\LegalOwnership\Services\PropertyLegalClearanceService;
+use App\Domains\Payment\Actions\ReviewOfflinePaymentAction;
+use App\Domains\Payment\Actions\SubmitOfflinePaymentAction;
+use App\Domains\Payment\Enums\PaymentMethod;
+use App\Domains\Payment\Enums\PaymentStatus;
+use App\Domains\Payment\Exceptions\InvalidPaymentWebhookException;
+use App\Domains\Payment\Models\Payment;
+use App\Domains\Payment\Services\PaystackGatewayService;
 use App\Domains\Property\Enums\InspectionStatus;
 use App\Domains\Property\Enums\InvestmentModel;
 use App\Domains\Property\Enums\MediaType;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Enums\PropertyType;
+use App\Domains\Property\Exceptions\InvalidInspectionStatusTransitionException;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyInspection;
 use App\Domains\Property\Models\PropertyMedia;
 use App\Models\User;
 use Database\Seeders\CurrencySeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+
+function createVerifiedInvestorWithKyc(): User {
+    $user = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+    KycProfile::create([
+        'user_id'    => $user->id,
+        'kyc_status' => KycStatus::APPROVED,
+        'first_name' => 'Investor',
+        'last_name'  => 'Verified',
+        'bvn'        => '12345678901',
+    ]);
+    return $user;
+}
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -412,4 +447,634 @@ test('investor cannot cancel another investors inspection appointment returning 
     // Investor B attempts to cancel Investor A's inspection
     $response = $this->actingAs($investorB)->patch(route('investor.inspections.cancel', $inspectionA->uuid));
     $response->assertStatus(403);
+});
+
+test('property awaiting legal due diligence cannot accept investment orders', function () {
+    $admin = User::factory()->create();
+    $investor = createVerifiedInvestorWithKyc();
+
+    // Active property but pending legal clearance
+    $property = Property::create([
+        'uuid'                              => (string) Str::uuid(),
+        'title'                             => 'Uncleared Luxury Estate',
+        'slug'                              => 'uncleared-luxury-estate',
+        'property_type'                     => PropertyType::RESIDENTIAL,
+        'investment_model'                  => InvestmentModel::FRACTIONAL,
+        'status'                            => PropertyStatus::ACTIVE,
+        'legal_clearance_status'            => LegalClearanceStatus::PENDING_DUE_DILIGENCE,
+        'currency'                          => 'NGN',
+        'price_total'                       => 100000000.00,
+        'price_per_unit'                    => 1000000.00,
+        'total_units'                       => 100,
+        'available_units'                   => 100,
+        'min_investment_amount'             => 1000000.00,
+        'location_address'                  => 'Lagos',
+        'location_city'                     => 'Lagos',
+        'location_state'                    => 'Lagos',
+        'location_country'                  => 'Nigeria',
+        'description'                       => 'Test.',
+        'created_by_id'                     => $admin->id,
+    ]);
+
+    // Controller invocation
+    $response = $this->actingAs($investor)->post(route('investor.invest', $property->slug), [
+        'units_count' => 1,
+    ]);
+    $response->assertSessionHasErrors(['investment']);
+
+    // Direct action invocation
+    expect(fn () => app(CreateInvestmentOrderAction::class)->execute($investor, $property, 1))
+        ->toThrow(PropertyLegalClearanceException::class);
+
+    expect(Investment::count())->toBe(0);
+});
+
+test('property awaiting legal due diligence cannot initialize paystack payments', function () {
+    $investor = createVerifiedInvestorWithKyc();
+
+    $property = Property::create([
+        'uuid'                   => (string) Str::uuid(),
+        'title'                  => 'Uncleared Property For Paystack',
+        'slug'                   => 'uncleared-paystack',
+        'property_type'          => PropertyType::RESIDENTIAL,
+        'investment_model'       => InvestmentModel::FRACTIONAL,
+        'status'                 => PropertyStatus::ACTIVE,
+        'legal_clearance_status' => LegalClearanceStatus::RESTRICTED_LEGAL_HOLD,
+        'currency'               => 'NGN',
+        'price_total'            => 50000000.00,
+        'price_per_unit'         => 1000000.00,
+        'total_units'            => 50,
+        'available_units'        => 50,
+        'min_investment_amount'  => 1000000.00,
+        'location_address'       => 'Lagos',
+        'location_city'          => 'Lagos',
+        'location_state'         => 'Lagos',
+        'location_country'       => 'Nigeria',
+        'description'            => 'Test.',
+        'created_by_id'          => $investor->id,
+    ]);
+
+    $investment = Investment::create([
+        'uuid'             => (string) Str::uuid(),
+        'investment_model' => InvestmentModel::FRACTIONAL,
+        'user_id'          => $investor->id,
+        'property_id'      => $property->id,
+        'currency'         => 'NGN',
+        'units_count'      => 1,
+        'unit_price'       => 1000000.00,
+        'total_amount'     => 1000000.00,
+        'status'           => InvestmentStatus::PENDING_PAYMENT,
+    ]);
+
+    $response = $this->actingAs($investor)->postJson(route('payment.paystack.init', $investment->uuid));
+    $response->assertStatus(422);
+
+    expect(fn () => app(PaystackGatewayService::class)->initializePayment($investment, $investor, 'https://example.com'))
+        ->toThrow(PropertyLegalClearanceException::class);
+});
+
+test('offline payments cannot be submitted or approved for uncleared properties', function () {
+    Storage::fake('local');
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+    $investor = createVerifiedInvestorWithKyc();
+
+    $property = Property::create([
+        'uuid'                   => (string) Str::uuid(),
+        'title'                  => 'Uncleared Offline Property',
+        'slug'                   => 'uncleared-offline',
+        'property_type'          => PropertyType::RESIDENTIAL,
+        'investment_model'       => InvestmentModel::FRACTIONAL,
+        'status'                 => PropertyStatus::ACTIVE,
+        'legal_clearance_status' => LegalClearanceStatus::PENDING_DUE_DILIGENCE,
+        'currency'               => 'NGN',
+        'price_total'            => 50000000.00,
+        'price_per_unit'         => 1000000.00,
+        'total_units'            => 50,
+        'available_units'        => 50,
+        'min_investment_amount'  => 1000000.00,
+        'location_address'       => 'Lagos',
+        'location_city'          => 'Lagos',
+        'location_state'         => 'Lagos',
+        'location_country'       => 'Nigeria',
+        'description'            => 'Test.',
+        'created_by_id'          => $admin->id,
+    ]);
+
+    $investment = Investment::create([
+        'uuid'             => (string) Str::uuid(),
+        'investment_model' => InvestmentModel::FRACTIONAL,
+        'user_id'          => $investor->id,
+        'property_id'      => $property->id,
+        'currency'         => 'NGN',
+        'units_count'      => 1,
+        'unit_price'       => 1000000.00,
+        'total_amount'     => 1000000.00,
+        'status'           => InvestmentStatus::PENDING_PAYMENT,
+    ]);
+
+    $file = UploadedFile::fake()->create('teller.pdf', 200, 'application/pdf');
+
+    // Submit attempt fails
+    $response = $this->actingAs($investor)->post(route('payment.offline.store', $investment->uuid), [
+        'bank_name'            => 'GTBank',
+        'account_number_last4' => '1234',
+        'bank_reference'       => 'GTB-TX-999',
+        'transfer_date'        => now()->toDateString(),
+        'receipt_file'         => $file,
+    ]);
+    $response->assertSessionHasErrors(['payment']);
+
+    expect(fn () => app(SubmitOfflinePaymentAction::class)->execute($investment, $investor, [
+        'bank_name'            => 'GTBank',
+        'account_number_last4' => '1234',
+        'bank_reference'       => 'GTB-TX-999',
+        'transfer_date'        => now()->toDateString(),
+    ], $file))->toThrow(PropertyLegalClearanceException::class);
+
+    // If an offline payment somehow existed, reviewing and approving it is rejected
+    $payment = Payment::create([
+        'uuid'                 => (string) Str::uuid(),
+        'investment_id'        => $investment->id,
+        'user_id'              => $investor->id,
+        'method'               => PaymentMethod::OFFLINE_BANK_TRANSFER,
+        'currency'             => 'NGN',
+        'amount'               => 1000000.00,
+        'status'               => PaymentStatus::PENDING_VERIFICATION,
+        'idempotency_key'      => 'idemp-offline-1',
+        'bank_name'            => 'GTBank',
+        'account_number_last4' => '1234',
+        'bank_reference'       => 'REF1',
+        'transfer_date'        => now()->toDateString(),
+    ]);
+
+    expect(fn () => app(ReviewOfflinePaymentAction::class)->execute($payment, true, $admin, 'Approve attempt'))
+        ->toThrow(PropertyLegalClearanceException::class);
+});
+
+test('paystack webhook rejects payment fulfillment and allotment for uncleared property', function () {
+    $investor = User::factory()->create();
+
+    $property = Property::create([
+        'uuid'                   => (string) Str::uuid(),
+        'title'                  => 'Webhook Clearance Test Property',
+        'slug'                   => 'webhook-clearance-prop',
+        'property_type'          => PropertyType::RESIDENTIAL,
+        'investment_model'       => InvestmentModel::FRACTIONAL,
+        'status'                 => PropertyStatus::ACTIVE,
+        'legal_clearance_status' => LegalClearanceStatus::PENDING_DUE_DILIGENCE,
+        'currency'               => 'NGN',
+        'price_total'            => 50000000.00,
+        'price_per_unit'         => 1000000.00,
+        'total_units'            => 50,
+        'available_units'        => 50,
+        'min_investment_amount'  => 1000000.00,
+        'location_address'       => 'Lagos',
+        'location_city'          => 'Lagos',
+        'location_state'         => 'Lagos',
+        'location_country'       => 'Nigeria',
+        'description'            => 'Test.',
+        'created_by_id'          => $investor->id,
+    ]);
+
+    $investment = Investment::create([
+        'uuid'             => (string) Str::uuid(),
+        'investment_model' => InvestmentModel::FRACTIONAL,
+        'user_id'          => $investor->id,
+        'property_id'      => $property->id,
+        'currency'         => 'NGN',
+        'units_count'      => 1,
+        'unit_price'       => 1000000.00,
+        'total_amount'     => 1000000.00,
+        'status'           => InvestmentStatus::PENDING_PAYMENT,
+    ]);
+
+    $payment = Payment::create([
+        'uuid'               => (string) Str::uuid(),
+        'investment_id'      => $investment->id,
+        'user_id'            => $investor->id,
+        'method'             => PaymentMethod::PAYSTACK,
+        'currency'           => 'NGN',
+        'amount'             => 1000000.00,
+        'status'             => PaymentStatus::INITIATED,
+        'idempotency_key'    => 'idemp-ps-clearance',
+        'paystack_reference' => 'PPRO-CLR-REF-1',
+    ]);
+
+    $payload = [
+        'event' => 'charge.success',
+        'data'  => [
+            'reference' => 'PPRO-CLR-REF-1',
+            'status'    => 'success',
+            'amount'    => 100000000, // 1,000,000 NGN in kobo
+            'currency'  => 'NGN',
+        ],
+    ];
+
+    expect(fn () => app(PaystackGatewayService::class)->handleWebhook($payload))
+        ->toThrow(InvalidPaymentWebhookException::class);
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::FAILED);
+
+    // Direct CompleteInvestmentPaymentAction check
+    expect(fn () => app(CompleteInvestmentPaymentAction::class)->execute($payment))
+        ->toThrow(PropertyLegalClearanceException::class);
+});
+
+test('database unique constraint prevents duplicate active bookings while allowing rebooking after cancellation', function () {
+    $investor = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+
+    $property = Property::create([
+        'uuid'                  => (string) Str::uuid(),
+        'title'                 => 'Rebooking Integrity Property',
+        'slug'                  => 'rebooking-prop',
+        'property_type'         => PropertyType::RESIDENTIAL,
+        'investment_model'      => InvestmentModel::FRACTIONAL,
+        'status'                => PropertyStatus::ACTIVE,
+        'currency'              => 'NGN',
+        'price_total'           => 100000000.00,
+        'min_investment_amount' => 1000000.00,
+        'location_address'      => 'Lagos',
+        'location_city'         => 'Lagos',
+        'location_state'        => 'Lagos',
+        'location_country'      => 'Nigeria',
+        'description'           => 'Test.',
+        'created_by_id'         => $investor->id,
+    ]);
+
+    $targetDate = now()->addDays(7)->toDateString();
+
+    // 1. Initial booking succeeds
+    $booking1 = app(\App\Domains\Property\Actions\SchedulePropertyInspectionAction::class)->execute(
+        $property,
+        $investor,
+        ['inspection_date' => $targetDate, 'time_slot' => '10:00 AM - 12:00 PM']
+    );
+
+    expect($booking1)->not->toBeNull()
+        ->and($booking1->status)->toBe(InspectionStatus::PENDING);
+
+    // 2. Attempting a concurrent / duplicate active booking for the same date must fail
+    expect(fn () => app(\App\Domains\Property\Actions\SchedulePropertyInspectionAction::class)->execute(
+        $property,
+        $investor,
+        ['inspection_date' => $targetDate, 'time_slot' => '02:00 PM - 04:00 PM']
+    ))->toThrow(\App\Domains\Property\Exceptions\InvalidInspectionBookingException::class);
+
+    // 3. Cancel the active booking
+    $this->actingAs($investor)->patch(route('investor.inspections.cancel', $booking1->uuid));
+    expect($booking1->fresh()->status)->toBe(InspectionStatus::CANCELLED);
+
+    // 4. Rebooking for the SAME property and date must now SUCCEED!
+    $booking2 = app(\App\Domains\Property\Actions\SchedulePropertyInspectionAction::class)->execute(
+        $property,
+        $investor,
+        ['inspection_date' => $targetDate, 'time_slot' => '02:00 PM - 04:00 PM']
+    );
+
+    expect($booking2)->not->toBeNull()
+        ->and($booking2->id)->not->toBe($booking1->id)
+        ->and($booking2->status)->toBe(InspectionStatus::PENDING);
+
+    // Historical records are preserved
+    expect(PropertyInspection::where('property_id', $property->id)->where('user_id', $investor->id)->count())->toBe(2);
+});
+
+test('inspection state machine rejects transitions from terminal states and invalid reversals', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+    $investor = User::factory()->create();
+
+    $property = Property::create([
+        'uuid'                  => (string) Str::uuid(),
+        'title'                 => 'State Machine Property',
+        'slug'                  => 'state-machine-prop',
+        'property_type'         => PropertyType::RESIDENTIAL,
+        'investment_model'      => InvestmentModel::FRACTIONAL,
+        'status'                => PropertyStatus::ACTIVE,
+        'currency'              => 'NGN',
+        'price_total'           => 100000000.00,
+        'min_investment_amount' => 1000000.00,
+        'location_address'      => 'Lagos',
+        'location_city'         => 'Lagos',
+        'location_state'        => 'Lagos',
+        'location_country'      => 'Nigeria',
+        'description'           => 'Test.',
+        'created_by_id'         => $admin->id,
+    ]);
+
+    $inspection = PropertyInspection::create([
+        'uuid'            => (string) Str::uuid(),
+        'property_id'     => $property->id,
+        'user_id'         => $investor->id,
+        'inspection_date' => now()->addDays(5)->toDateString(),
+        'time_slot'       => '10:00 AM - 12:00 PM',
+        'status'          => InspectionStatus::PENDING,
+    ]);
+
+    $updateAction = app(\App\Domains\Property\Actions\UpdateInspectionStatusAction::class);
+
+    // 1. PENDING -> CONFIRMED (valid)
+    $inspection = $updateAction->execute($inspection, InspectionStatus::CONFIRMED, $admin);
+    expect($inspection->status)->toBe(InspectionStatus::CONFIRMED);
+
+    // 2. CONFIRMED -> PENDING (invalid rollback)
+    expect(fn () => $updateAction->execute($inspection, InspectionStatus::PENDING, $admin))
+        ->toThrow(InvalidInspectionStatusTransitionException::class);
+
+    // 3. CONFIRMED -> ATTENDED (valid transition to terminal)
+    $inspection = $updateAction->execute($inspection, InspectionStatus::ATTENDED, $admin);
+    expect($inspection->status)->toBe(InspectionStatus::ATTENDED);
+
+    // 4. ATTENDED -> any other status (terminal state reversal must fail!)
+    expect(fn () => $updateAction->execute($inspection, InspectionStatus::PENDING, $admin))
+        ->toThrow(InvalidInspectionStatusTransitionException::class);
+
+    expect(fn () => $updateAction->execute($inspection, InspectionStatus::CONFIRMED, $admin))
+        ->toThrow(InvalidInspectionStatusTransitionException::class);
+
+    expect(fn () => $updateAction->execute($inspection, InspectionStatus::CANCELLED, $admin))
+        ->toThrow(InvalidInspectionStatusTransitionException::class);
+
+    // 5. CANCELLED -> any other status (terminal state reversal must fail!)
+    $cancelledInspection = PropertyInspection::create([
+        'uuid'            => (string) Str::uuid(),
+        'property_id'     => $property->id,
+        'user_id'         => $investor->id,
+        'inspection_date' => now()->addDays(6)->toDateString(),
+        'time_slot'       => '10:00 AM - 12:00 PM',
+        'status'          => InspectionStatus::CANCELLED,
+    ]);
+
+    expect(fn () => $updateAction->execute($cancelledInspection, InspectionStatus::PENDING, $admin))
+        ->toThrow(InvalidInspectionStatusTransitionException::class);
+
+    expect(fn () => $updateAction->execute($cancelledInspection, InspectionStatus::CONFIRMED, $admin))
+        ->toThrow(InvalidInspectionStatusTransitionException::class);
+});
+
+test('all inspection mutations are logged in audit_logs with actor, action, and state snapshots', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+    $guide = User::factory()->create(['name' => 'Site Guide Daniel']);
+    $investor = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+
+    $property = Property::create([
+        'uuid'                  => (string) Str::uuid(),
+        'title'                 => 'Audit Inspection Property',
+        'slug'                  => 'audit-insp-prop',
+        'property_type'         => PropertyType::RESIDENTIAL,
+        'investment_model'      => InvestmentModel::FRACTIONAL,
+        'status'                => PropertyStatus::ACTIVE,
+        'currency'              => 'NGN',
+        'price_total'           => 100000000.00,
+        'min_investment_amount' => 1000000.00,
+        'location_address'      => 'Lagos',
+        'location_city'         => 'Lagos',
+        'location_state'        => 'Lagos',
+        'location_country'      => 'Nigeria',
+        'description'           => 'Test.',
+        'created_by_id'         => $admin->id,
+    ]);
+
+    // 1. Schedule Inspection
+    $inspection = app(\App\Domains\Property\Actions\SchedulePropertyInspectionAction::class)->execute(
+        $property,
+        $investor,
+        ['inspection_date' => now()->addDays(10)->toDateString(), 'time_slot' => '11:00 AM - 01:00 PM']
+    );
+
+    $createLog = AuditLog::where('entity_type', PropertyInspection::class)
+        ->where('entity_id', $inspection->id)
+        ->where('action', 'inspection.created')
+        ->first();
+
+    expect($createLog)->not->toBeNull()
+        ->and($createLog->actor_id)->toBe($investor->id)
+        ->and($createLog->new_values['status'])->toBe('pending');
+
+    // 2. Admin Confirms & Assigns Guide
+    $updateAction = app(\App\Domains\Property\Actions\UpdateInspectionStatusAction::class);
+    $inspection = $updateAction->execute(
+        $inspection,
+        InspectionStatus::CONFIRMED,
+        $admin,
+        'Meeting Engr Daniel at main gate',
+        $guide->id
+    );
+
+    $confirmLog = AuditLog::where('entity_type', PropertyInspection::class)
+        ->where('entity_id', $inspection->id)
+        ->where('action', 'inspection.confirmed')
+        ->first();
+
+    expect($confirmLog)->not->toBeNull()
+        ->and($confirmLog->actor_id)->toBe($admin->id)
+        ->and($confirmLog->old_values['status'])->toBe('pending')
+        ->and($confirmLog->new_values['status'])->toBe('confirmed')
+        ->and($confirmLog->new_values['assigned_guide_id'])->toBe($guide->id)
+        ->and($confirmLog->new_values['admin_notes'])->toContain('Engr Daniel');
+
+    // 3. Cancellation Audit Log
+    $anotherInspection = PropertyInspection::create([
+        'uuid'            => (string) Str::uuid(),
+        'property_id'     => $property->id,
+        'user_id'         => $investor->id,
+        'inspection_date' => now()->addDays(12)->toDateString(),
+        'time_slot'       => '02:00 PM - 04:00 PM',
+        'status'          => InspectionStatus::PENDING,
+    ]);
+
+    $this->actingAs($investor)->patch(route('investor.inspections.cancel', $anotherInspection->uuid));
+
+    $cancelLog = AuditLog::where('entity_type', PropertyInspection::class)
+        ->where('entity_id', $anotherInspection->id)
+        ->where('action', 'inspection.cancelled')
+        ->first();
+
+    expect($cancelLog)->not->toBeNull()
+        ->and($cancelLog->actor_id)->toBe($investor->id)
+        ->and($cancelLog->new_values['status'])->toBe('cancelled');
+});
+
+test('paystack webhook enforces strict exact subunit equality and rejects overpayments and underpayments', function () {
+    $admin = User::factory()->create();
+    $investor = User::factory()->create();
+
+    $property = Property::create([
+        'uuid'                   => (string) Str::uuid(),
+        'title'                  => 'Cleared Paystack Subunit Property',
+        'slug'                   => 'cleared-paystack-subunits',
+        'property_type'          => PropertyType::RESIDENTIAL,
+        'investment_model'       => InvestmentModel::FRACTIONAL,
+        'status'                 => PropertyStatus::ACTIVE,
+        'legal_clearance_status' => LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE,
+        'currency'               => 'NGN',
+        'price_total'            => 100000000.00,
+        'price_per_unit'         => 1000000.00,
+        'total_units'            => 100,
+        'available_units'        => 100,
+        'min_investment_amount'  => 1000000.00,
+        'location_address'       => 'Lagos',
+        'location_city'          => 'Lagos',
+        'location_state'         => 'Lagos',
+        'location_country'       => 'Nigeria',
+        'description'            => 'Test.',
+        'created_by_id'          => $admin->id,
+    ]);
+
+    $investment = Investment::create([
+        'uuid'             => (string) Str::uuid(),
+        'investment_model' => InvestmentModel::FRACTIONAL,
+        'user_id'          => $investor->id,
+        'property_id'      => $property->id,
+        'currency'         => 'NGN',
+        'units_count'      => 1,
+        'unit_price'       => 1000000.00,
+        'total_amount'     => 1000000.00, // 1,000,000 NGN = 100,000,000 kobo
+        'status'           => InvestmentStatus::PENDING_PAYMENT,
+    ]);
+
+    $payment = Payment::create([
+        'uuid'               => (string) Str::uuid(),
+        'investment_id'      => $investment->id,
+        'user_id'            => $investor->id,
+        'method'             => PaymentMethod::PAYSTACK,
+        'currency'           => 'NGN',
+        'amount'             => 1000000.00,
+        'status'             => PaymentStatus::INITIATED,
+        'idempotency_key'    => 'idemp-subunit-test',
+        'paystack_reference' => 'PPRO-SUB-100',
+    ]);
+
+    $gateway = app(PaystackGatewayService::class);
+
+    // 1. Underpayment (e.g. 99,999,900 kobo instead of 100,000,000)
+    expect(fn () => $gateway->handleWebhook([
+        'event' => 'charge.success',
+        'data'  => [
+            'reference' => 'PPRO-SUB-100',
+            'status'    => 'success',
+            'amount'    => 99999900,
+            'currency'  => 'NGN',
+        ],
+    ]))->toThrow(InvalidPaymentWebhookException::class, 'Underpaid transaction');
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::FAILED);
+
+    // Reset status to INITIATED for overpayment test
+    $payment->update(['status' => PaymentStatus::INITIATED]);
+
+    // 2. Overpayment (e.g. 100,000,100 kobo instead of 100,000,000)
+    expect(fn () => $gateway->handleWebhook([
+        'event' => 'charge.success',
+        'data'  => [
+            'reference' => 'PPRO-SUB-100',
+            'status'    => 'success',
+            'amount'    => 100000100,
+            'currency'  => 'NGN',
+        ],
+    ]))->toThrow(InvalidPaymentWebhookException::class, 'Overpaid transaction');
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::FAILED);
+
+    // Reset status to INITIATED for currency mismatch test
+    $payment->update(['status' => PaymentStatus::INITIATED]);
+
+    // 3. Currency mismatch
+    expect(fn () => $gateway->handleWebhook([
+        'event' => 'charge.success',
+        'data'  => [
+            'reference' => 'PPRO-SUB-100',
+            'status'    => 'success',
+            'amount'    => 100000000,
+            'currency'  => 'USD',
+        ],
+    ]))->toThrow(InvalidPaymentWebhookException::class, 'Currency mismatch');
+
+    // Reset status to INITIATED for exact match test
+    $payment->update(['status' => PaymentStatus::INITIATED]);
+
+    // 4. Exact subunit match (100,000,000 subunits)
+    $processed = $gateway->handleWebhook([
+        'event' => 'charge.success',
+        'data'  => [
+            'reference' => 'PPRO-SUB-100',
+            'status'    => 'success',
+            'amount'    => 100000000,
+            'currency'  => 'NGN',
+        ],
+    ]);
+
+    expect($processed->status)->toBe(PaymentStatus::VERIFIED)
+        ->and($investment->fresh()->status)->toBe(InvestmentStatus::ALLOTTED)
+        ->and($investment->fresh()->ownership_record_id)->not->toBeNull();
+});
+
+test('external virtual tour URL requires https protocol and property media prioritizes featured hero', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+
+    $property = Property::create([
+        'uuid'                  => (string) Str::uuid(),
+        'title'                 => 'Media Security Property',
+        'slug'                  => 'media-sec-prop',
+        'property_type'         => PropertyType::RESIDENTIAL,
+        'investment_model'      => InvestmentModel::FRACTIONAL,
+        'status'                => PropertyStatus::DRAFT,
+        'currency'              => 'NGN',
+        'price_total'           => 100000000.00,
+        'min_investment_amount' => 1000000.00,
+        'location_address'      => 'Lagos',
+        'location_city'         => 'Lagos',
+        'location_state'        => 'Lagos',
+        'location_country'      => 'Nigeria',
+        'description'           => 'Test.',
+        'created_by_id'         => $admin->id,
+    ]);
+
+    // 1. Insecure http:// tour link must be rejected by validation
+    $responseInsecure = $this->actingAs($admin)->post(route('admin.properties.media.store', $property->uuid), [
+        'media_type'   => MediaType::VIRTUAL_TOUR->value,
+        'title'        => 'Insecure Virtual Tour',
+        'external_url' => 'http://insecure-tours.com/3d/view',
+    ]);
+    $responseInsecure->assertSessionHasErrors(['external_url']);
+
+    // 2. Secure https:// tour link succeeds
+    $responseSecure = $this->actingAs($admin)->post(route('admin.properties.media.store', $property->uuid), [
+        'media_type'   => MediaType::VIRTUAL_TOUR->value,
+        'title'        => 'Secure Virtual Tour',
+        'external_url' => 'https://secure-tours.com/3d/view',
+    ]);
+    $responseSecure->assertSessionHasNoErrors();
+
+    // 3. Featured media sorting priority
+    $media1 = PropertyMedia::create([
+        'uuid'        => (string) Str::uuid(),
+        'property_id' => $property->id,
+        'media_type'  => MediaType::IMAGE,
+        'title'       => 'Image 1 (Not Featured)',
+        'sort_order'  => 1,
+        'is_featured' => false,
+    ]);
+
+    $media2 = PropertyMedia::create([
+        'uuid'        => (string) Str::uuid(),
+        'property_id' => $property->id,
+        'media_type'  => MediaType::IMAGE,
+        'title'       => 'Image 2 (Featured Hero)',
+        'sort_order'  => 2,
+        'is_featured' => true,
+    ]);
+
+    $firstMedia = $property->fresh()->media->first();
+    expect($firstMedia->id)->toBe($media2->id)
+        ->and($firstMedia->is_featured)->toBeTrue();
 });

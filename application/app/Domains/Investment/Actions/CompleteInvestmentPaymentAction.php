@@ -9,6 +9,7 @@ use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Events\InvestmentAllottedEvent;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\LegalOwnership\Services\LegalOwnershipService;
 use App\Domains\Payment\Models\Payment;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,14 @@ class CompleteInvestmentPaymentAction
     {
         return DB::transaction(function () use ($payment) {
             $investment = Investment::lockForUpdate()->findOrFail($payment->investment_id);
+
+            // Assert property has legal clearance for fractional sale
+            $property = $investment->property;
+            if (! $property || $property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+                throw new PropertyLegalClearanceException(
+                    "Property [{$property?->title}] is not cleared for fractional sale and cannot receive investment allotment."
+                );
+            }
 
             // Idempotency: if already allotted, do not re-allot or double-post to ledger
             if ($investment->status === InvestmentStatus::ALLOTTED) {
