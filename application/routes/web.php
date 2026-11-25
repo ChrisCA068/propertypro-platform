@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminConfigurationController;
+use App\Http\Controllers\Admin\AdminInspectionController;
 use App\Http\Controllers\Admin\AdminLegalClearanceController;
 use App\Http\Controllers\Admin\AdminPaymentController;
+use App\Http\Controllers\Admin\AdminPropertyController;
+use App\Http\Controllers\Admin\AdminPropertyMediaController;
 use App\Http\Controllers\Admin\AdminWithdrawalController;
 use App\Http\Controllers\Admin\AgentApprovalController;
 use App\Http\Controllers\Agent\AgentEarningsController;
@@ -15,6 +18,7 @@ use App\Http\Controllers\Payment\OfflinePaymentController;
 use App\Http\Controllers\Payment\PaystackPaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Property\PropertyDiscoveryController;
+use App\Http\Controllers\Property\PropertyInspectionController;
 use App\Http\Controllers\Withdrawal\WithdrawalController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +38,7 @@ Route::get('/', function () {
 Route::get('/properties', [PropertyDiscoveryController::class, 'index'])->name('properties.index');
 Route::get('/properties/{property:slug}', [PropertyDiscoveryController::class, 'show'])->name('properties.show');
 Route::post('/properties/{property:slug}/enquire', [PropertyDiscoveryController::class, 'enquire'])->name('properties.enquire');
+Route::post('/properties/{property:slug}/inspections', [PropertyInspectionController::class, 'store'])->middleware(['auth', 'verified'])->name('properties.inspections.store');
 
 // Paystack Server-to-Server Webhook (CSRF Exempt)
 Route::post('/api/webhooks/paystack', [PaystackPaymentController::class, 'webhook'])->name('webhooks.paystack');
@@ -50,7 +55,13 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Investor Portfolio & Investments (Guarded by Financial Access & Email Verification)
+// Investor Site Inspections (Requires Active & Verified Account)
+Route::middleware(['auth', 'account.active', 'verified'])->prefix('investor')->group(function () {
+    Route::get('/inspections', [PropertyInspectionController::class, 'index'])->name('investor.inspections.index');
+    Route::patch('/inspections/{inspection:uuid}/cancel', [PropertyInspectionController::class, 'cancel'])->name('investor.inspections.cancel');
+});
+
+// Investor Portfolio & Financial Investments (Guarded by Financial Access Gate)
 Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->prefix('investor')->group(function () {
     Route::get('/portfolio', [InvestorPortfolioController::class, 'index'])->name('investor.portfolio');
     Route::get('/ownership-register', [LegalOwnershipController::class, 'index'])->name('investor.ownership.index');
@@ -105,6 +116,21 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         Route::get('/legal-clearance', [AdminLegalClearanceController::class, 'index'])->name('admin.legal.clearance.index');
         Route::post('/legal-clearance/{property:uuid}/signoff', [AdminLegalClearanceController::class, 'signoff'])->name('admin.legal.clearance.signoff');
         Route::post('/legal-clearance/{property:uuid}/hold', [AdminLegalClearanceController::class, 'hold'])->name('admin.legal.clearance.hold');
+
+        // Property Management & Media Suite
+        Route::get('/properties', [AdminPropertyController::class, 'index'])->name('admin.properties.index');
+        Route::get('/properties/create', [AdminPropertyController::class, 'create'])->name('admin.properties.create');
+        Route::post('/properties', [AdminPropertyController::class, 'store'])->name('admin.properties.store');
+        Route::get('/properties/{property:uuid}/edit', [AdminPropertyController::class, 'edit'])->name('admin.properties.edit');
+        Route::put('/properties/{property:uuid}', [AdminPropertyController::class, 'update'])->name('admin.properties.update');
+        Route::delete('/properties/{property:uuid}', [AdminPropertyController::class, 'destroy'])->name('admin.properties.destroy');
+        Route::post('/properties/{property:uuid}/media', [AdminPropertyMediaController::class, 'store'])->name('admin.properties.media.store');
+        Route::delete('/properties/media/{media:uuid}', [AdminPropertyMediaController::class, 'destroy'])->name('admin.properties.media.destroy');
+        Route::patch('/properties/media/{media:uuid}/featured', [AdminPropertyMediaController::class, 'setFeatured'])->name('admin.properties.media.featured');
+
+        // Inspection Management Console
+        Route::get('/inspections', [AdminInspectionController::class, 'index'])->name('admin.inspections.index');
+        Route::patch('/inspections/{inspection:uuid}', [AdminInspectionController::class, 'update'])->name('admin.inspections.update');
     });
 });
 

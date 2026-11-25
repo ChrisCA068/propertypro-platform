@@ -142,4 +142,9 @@ class Property extends Model
     {
         return $this->hasMany(PropertyEnquiry::class);
     }
+
+    public function inspections(): HasMany
+    {
+        return $this->hasMany(PropertyInspection::class);
+    }
 }

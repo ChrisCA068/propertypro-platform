@@ -1,0 +1,350 @@
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+const props = defineProps({
+    currencies: Array,
+    types: Array,
+    models: Array,
+    structures: Array,
+    statuses: Array,
+});
+
+const featureInput = ref('');
+
+const form = useForm({
+    title: '',
+    property_type: props.types[0] || 'residential',
+    investment_model: 'fractional',
+    ownership_structure: 'direct_deed_of_assignment',
+    status: 'draft',
+    currency: 'NGN',
+    price_total: '',
+    price_per_unit: '',
+    total_units: '',
+    min_investment_amount: '',
+    max_investment_amount: '',
+    projected_tenure_months: '',
+    location_address: '',
+    location_city: 'Lagos',
+    location_state: 'Lagos',
+    location_country: 'Nigeria',
+    location_postal_code: '',
+    latitude: '',
+    longitude: '',
+    description: '',
+    features: ['High Rental Yield', 'Gated Security Estate', 'Verified Title (C of O)'],
+});
+
+const addFeature = () => {
+    if (featureInput.value.trim() && !form.features.includes(featureInput.value.trim())) {
+        form.features.push(featureInput.value.trim());
+        featureInput.value = '';
+    }
+};
+
+const removeFeature = (index) => {
+    form.features.splice(index, 1);
+};
+
+const submit = () => {
+    form.post(route('admin.properties.store'));
+};
+</script>
+
+<template>
+    <Head title="Create New Property Asset" />
+
+    <AuthenticatedLayout>
+        <template #header>
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="font-bold text-xl text-gray-900 leading-tight">Create Property Asset</h2>
+                    <p class="text-xs text-gray-500 mt-1">Configure asset details, financial syndication model, and legal structure</p>
+                </div>
+                <Link
+                    :href="route('admin.properties.index')"
+                    class="px-4 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 shadow-sm"
+                >
+                    Back to Portfolio
+                </Link>
+            </div>
+        </template>
+
+        <div class="py-10">
+            <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
+                <form @submit.prevent="submit" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 space-y-8">
+                    <!-- General Information -->
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900 mb-1">General Information</h3>
+                        <p class="text-xs text-gray-500 mb-6">Core identity, asset classification, and investment framework</p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Property Title</label>
+                                <input
+                                    v-model="form.title"
+                                    type="text"
+                                    required
+                                    placeholder="e.g. Lekki Coastal Horizon Executive Apartments"
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                />
+                                <div v-if="form.errors.title" class="text-rose-500 text-xs mt-1">{{ form.errors.title }}</div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Property Type</label>
+                                <select
+                                    v-model="form.property_type"
+                                    required
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                >
+                                    <option v-for="t in types" :key="t" :value="t">{{ t.replace('_', ' ').toUpperCase() }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Investment Model</label>
+                                <select
+                                    v-model="form.investment_model"
+                                    required
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                >
+                                    <option v-for="m in models" :key="m" :value="m">{{ m.toUpperCase() }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Ownership Structure</label>
+                                <select
+                                    v-model="form.ownership_structure"
+                                    required
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                >
+                                    <option v-for="st in structures" :key="st" :value="st">{{ st.replace(/_/g, ' ').toUpperCase() }}</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Publishing Status</label>
+                                <select
+                                    v-model="form.status"
+                                    required
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                >
+                                    <option v-for="s in statuses" :key="s" :value="s">{{ s.replace('_', ' ').toUpperCase() }}</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Financial & Syndication Parameters -->
+                    <div class="border-t border-gray-100 pt-8">
+                        <h3 class="text-base font-bold text-gray-900 mb-1">Financial & Syndication Parameters</h3>
+                        <p class="text-xs text-gray-500 mb-6">Total valuation, unit pricing, currency, and investment limits</p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Currency</label>
+                                <select
+                                    v-model="form.currency"
+                                    required
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
+                                >
+                                    <option v-for="c in currencies" :key="c.code" :value="c.code">{{ c.code }} ({{ c.name }})</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Total Property Valuation</label>
+                                <input
+                                    v-model="form.price_total"
+                                    type="number"
+                                    step="0.01"
+                                    required
+                                    placeholder="e.g. 150000000"
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
+                                />
+                                <div v-if="form.errors.price_total" class="text-rose-500 text-xs mt-1">{{ form.errors.price_total }}</div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Price Per Unit</label>
+                                <input
+                                    v-model="form.price_per_unit"
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="e.g. 1500000"
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Total Fractional Units</label>
+                                <input
+                                    v-model="form.total_units"
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 100"
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Min Investment Amount</label>
+                                <input
+                                    v-model="form.min_investment_amount"
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="e.g. 1500000"
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Projected Tenure (Months)</label>
+                                <input
+                                    v-model="form.projected_tenure_months"
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 24"
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Location Details -->
+                    <div class="border-t border-gray-100 pt-8">
+                        <h3 class="text-base font-bold text-gray-900 mb-1">Geographic Location</h3>
+                        <p class="text-xs text-gray-500 mb-6">Physical address, city, state, and geographic coordinates</p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Street Address</label>
+                                <input
+                                    v-model="form.location_address"
+                                    type="text"
+                                    required
+                                    placeholder="e.g. Plot 15, Admiralty Way, Lekki Phase 1"
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">City</label>
+                                <input
+                                    v-model="form.location_city"
+                                    type="text"
+                                    required
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">State</label>
+                                <input
+                                    v-model="form.location_state"
+                                    type="text"
+                                    required
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Latitude (Optional)</label>
+                                <input
+                                    v-model="form.latitude"
+                                    type="number"
+                                    step="0.0000001"
+                                    placeholder="e.g. 6.4474000"
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Longitude (Optional)</label>
+                                <input
+                                    v-model="form.longitude"
+                                    type="number"
+                                    step="0.0000001"
+                                    placeholder="e.g. 3.4723000"
+                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Description & Key Features -->
+                    <div class="border-t border-gray-100 pt-8">
+                        <h3 class="text-base font-bold text-gray-900 mb-1">Description & Key Features</h3>
+                        <p class="text-xs text-gray-500 mb-6">Marketing narrative, investment highlights, and key amenities</p>
+
+                        <div class="space-y-6">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Property Description</label>
+                                <textarea
+                                    v-model="form.description"
+                                    rows="5"
+                                    required
+                                    placeholder="Provide a comprehensive description of the property, structural details, and investor thesis..."
+                                    class="w-full text-sm border-gray-200 rounded-xl py-3 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                ></textarea>
+                                <div v-if="form.errors.description" class="text-rose-500 text-xs mt-1">{{ form.errors.description }}</div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Key Highlights / Features</label>
+                                <div class="flex gap-2 mb-3">
+                                    <input
+                                        v-model="featureInput"
+                                        type="text"
+                                        placeholder="Add a highlight (e.g. 24/7 Security, 12% Projected Yield)"
+                                        @keydown.enter.prevent="addFeature"
+                                        class="flex-1 text-sm border-gray-200 rounded-xl py-2 px-4 focus:ring-indigo-500 focus:border-indigo-500"
+                                    />
+                                    <button
+                                        type="button"
+                                        @click="addFeature"
+                                        class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl"
+                                    >
+                                        Add
+                                    </button>
+                                </div>
+
+                                <div class="flex flex-wrap gap-2">
+                                    <span
+                                        v-for="(f, idx) in form.features"
+                                        :key="idx"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-xs font-medium"
+                                    >
+                                        {{ f }}
+                                        <button type="button" @click="removeFeature(idx)" class="hover:text-rose-600 font-bold">&times;</button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="border-t border-gray-100 pt-6 flex justify-end gap-3">
+                        <Link
+                            :href="route('admin.properties.index')"
+                            class="px-5 py-2.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 rounded-xl"
+                        >
+                            Cancel
+                        </Link>
+                        <button
+                            type="submit"
+                            :disabled="form.processing"
+                            class="px-6 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm disabled:opacity-50"
+                        >
+                            {{ form.processing ? 'Creating Property...' : 'Save & Proceed to Media' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </AuthenticatedLayout>
+</template>
