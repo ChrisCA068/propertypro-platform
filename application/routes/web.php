@@ -6,11 +6,13 @@ use App\Http\Controllers\Admin\AdminLegalClearanceController;
 use App\Http\Controllers\Admin\AdminPaymentController;
 use App\Http\Controllers\Admin\AdminPropertyController;
 use App\Http\Controllers\Admin\AdminPropertyMediaController;
+use App\Http\Controllers\Admin\AdminRentalDistributionController;
 use App\Http\Controllers\Admin\AdminWithdrawalController;
 use App\Http\Controllers\Admin\AgentApprovalController;
 use App\Http\Controllers\Agent\AgentEarningsController;
 use App\Http\Controllers\Agent\AgentOnboardingController;
 use App\Http\Controllers\Investor\InvestmentController;
+use App\Http\Controllers\Investor\InvestorDividendController;
 use App\Http\Controllers\Investor\InvestorPortfolioController;
 use App\Http\Controllers\Kyc\KycDocumentController;
 use App\Http\Controllers\LegalOwnershipController;
@@ -70,6 +72,8 @@ Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->p
     Route::get('/checkout/{investment:uuid}', [InvestmentController::class, 'checkout'])->name('investor.checkout');
     Route::post('/checkout/{investment:uuid}/paystack', [PaystackPaymentController::class, 'initialize'])->name('payment.paystack.init');
     Route::post('/checkout/{investment:uuid}/offline', [OfflinePaymentController::class, 'store'])->name('payment.offline.store');
+    Route::get('/dividends', [InvestorDividendController::class, 'index'])->name('investor.dividends.index');
+    Route::get('/dividends/{settlement:uuid}/voucher', [InvestorDividendController::class, 'voucher'])->name('investor.dividends.voucher');
 });
 
 // Multi-Currency Withdrawals
@@ -131,6 +135,11 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         // Inspection Management Console
         Route::get('/inspections', [AdminInspectionController::class, 'index'])->name('admin.inspections.index');
         Route::patch('/inspections/{inspection:uuid}', [AdminInspectionController::class, 'update'])->name('admin.inspections.update');
+
+        // Periodic Rental Yield & Dividend Distribution Engine
+        Route::get('/properties/{property:uuid}/rental-distributions', [AdminRentalDistributionController::class, 'index'])->name('admin.properties.rental-distributions.index');
+        Route::post('/properties/{property:uuid}/rental-distributions', [AdminRentalDistributionController::class, 'store'])->name('admin.properties.rental-distributions.store');
+        Route::post('/rental-distributions/{distribution:uuid}/execute', [AdminRentalDistributionController::class, 'execute'])->name('admin.rental-distributions.execute');
     });
 });
 

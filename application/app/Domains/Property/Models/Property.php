@@ -147,4 +147,9 @@ class Property extends Model
     {
         return $this->hasMany(PropertyInspection::class);
     }
+
+    public function rentalDistributions(): HasMany
+    {
+        return $this->hasMany(\App\Domains\RentalYield\Models\PropertyRentalDistribution::class);
+    }
 }

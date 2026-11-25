@@ -105,6 +105,12 @@ const deleteMedia = (media) => {
 
                 <div class="flex items-center gap-2">
                     <Link
+                        :href="route('admin.properties.rental-distributions.index', property.uuid)"
+                        class="px-3 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition"
+                    >
+                        Rental Dividends Console &rarr;
+                    </Link>
+                    <Link
                         :href="route('properties.show', property.slug)"
                         target="_blank"
                         class="px-3 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 shadow-sm"

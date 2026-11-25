@@ -44,9 +44,17 @@ const showingNavigationDropdown = ref(false);
                                 <NavLink
                                     v-if="$page.props.auth.user"
                                     :href="route('investor.portfolio')"
-                                    :active="route().current('investor.*')"
+                                    :active="route().current('investor.portfolio')"
                                 >
                                     Portfolio
+                                </NavLink>
+
+                                <NavLink
+                                    v-if="$page.props.auth.user"
+                                    :href="route('investor.dividends.index')"
+                                    :active="route().current('investor.dividends.*')"
+                                >
+                                    Dividends
                                 </NavLink>
 
                                 <NavLink

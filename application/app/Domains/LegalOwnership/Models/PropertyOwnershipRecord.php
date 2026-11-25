@@ -95,4 +95,9 @@ class PropertyOwnershipRecord extends Model
     {
         return $this->hasMany(PropertyOwnershipTransaction::class, 'to_ownership_record_id');
     }
+
+    public function rentalSettlements(): HasMany
+    {
+        return $this->hasMany(\App\Domains\RentalYield\Models\PropertyRentalSettlement::class, 'ownership_record_id');
+    }
 }
