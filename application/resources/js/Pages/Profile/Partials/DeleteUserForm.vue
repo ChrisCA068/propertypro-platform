@@ -39,67 +39,54 @@ const closeModal = () => {
 </script>
 
 <template>
-    <section class="space-y-6">
-        <header>
-            <h2 class="text-lg font-medium text-gray-900">
-                Delete Account
-            </h2>
+    <section class="space-y-4">
+        <p class="text-xs text-slate-500 leading-relaxed">
+            Once your account is deleted, all associated profile data will be permanently purged in accordance with our data retention policy. Legally executed property deed records held by the registry will remain archived as required by statutory law.
+        </p>
 
-            <p class="mt-1 text-sm text-gray-600">
-                Once your account is deleted, all of its resources and data will
-                be permanently deleted. Before deleting your account, please
-                download any data or information that you wish to retain.
-            </p>
-        </header>
-
-        <DangerButton @click="confirmUserDeletion">Delete Account</DangerButton>
+        <DangerButton @click="confirmUserDeletion" class="rounded-xl px-4 py-2.5 text-xs font-bold">
+            Delete Account
+        </DangerButton>
 
         <Modal :show="confirmingUserDeletion" @close="closeModal">
-            <div class="p-6">
-                <h2
-                    class="text-lg font-medium text-gray-900"
-                >
-                    Are you sure you want to delete your account?
-                </h2>
+            <div class="p-6 space-y-4">
+                <div class="space-y-1">
+                    <h2 class="text-base font-bold text-slate-900">
+                        Are you sure you want to delete your account?
+                    </h2>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        Please enter your account password to confirm permanent account deletion.
+                    </p>
+                </div>
 
-                <p class="mt-1 text-sm text-gray-600">
-                    Once your account is deleted, all of its resources and data
-                    will be permanently deleted. Please enter your password to
-                    confirm you would like to permanently delete your account.
-                </p>
-
-                <div class="mt-6">
-                    <InputLabel
-                        for="password"
-                        value="Password"
-                        class="sr-only"
-                    />
+                <div>
+                    <InputLabel for="password" value="Password" class="sr-only" />
 
                     <TextInput
                         id="password"
                         ref="passwordInput"
                         v-model="form.password"
                         type="password"
-                        class="mt-1 block w-3/4"
-                        placeholder="Password"
+                        class="mt-1 block w-full rounded-xl border-slate-300 focus:ring-rose-500 focus:border-rose-500 text-xs"
+                        placeholder="Enter your current password"
                         @keyup.enter="deleteUser"
                     />
 
                     <InputError :message="form.errors.password" class="mt-2" />
                 </div>
 
-                <div class="mt-6 flex justify-end">
-                    <SecondaryButton @click="closeModal">
+                <div class="flex justify-end gap-3 pt-2">
+                    <SecondaryButton @click="closeModal" class="rounded-xl text-xs font-bold">
                         Cancel
                     </SecondaryButton>
 
                     <DangerButton
-                        class="ms-3"
+                        class="rounded-xl text-xs font-bold"
                         :class="{ 'opacity-25': form.processing }"
                         :disabled="form.processing"
                         @click="deleteUser"
                     >
-                        Delete Account
+                        Permanently Delete Account
                     </DangerButton>
                 </div>
             </div>

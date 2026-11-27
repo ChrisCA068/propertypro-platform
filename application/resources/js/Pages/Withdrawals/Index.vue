@@ -1,17 +1,36 @@
 <script setup>
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import FinCard from '@/Components/FinCard.vue';
+import DataTable from '@/Components/DataTable.vue';
+import StatusBadge from '@/Components/StatusBadge.vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 
 const props = defineProps({
-    withdrawals: Object,
-    currencyPolicies: Array,
+    withdrawals: {
+        type: Object,
+        default: () => ({ data: [] }),
+    },
+    currencyPolicies: {
+        type: Array,
+        default: () => [],
+    },
 });
 
-const selectedCurrency = ref(props.currencyPolicies[0]?.currency || 'USD');
+const selectedCurrency = ref(props.currencyPolicies[0]?.currency || 'NGN');
 
 const currentPolicy = computed(() => {
-    return props.currencyPolicies.find(p => p.currency === selectedCurrency.value) || {};
+    return props.currencyPolicies.find(p => p.currency === selectedCurrency.value) || {
+        currency: 'NGN',
+        symbol: '₦',
+        available_balance: 0,
+        min_amount: 0,
+        monthly_limit: 0,
+        monthly_used: 0,
+        monthly_remaining: 0,
+        flat_fee: 0,
+        percentage_fee_rate: 0,
+    };
 });
 
 const form = useForm({
@@ -40,190 +59,346 @@ const netPayout = computed(() => {
     return Math.max(0, amt - fee).toFixed(2);
 });
 
+const selectCurrency = (curr) => {
+    selectedCurrency.value = curr;
+    form.currency = curr;
+};
+
 const submitWithdrawal = () => {
     form.currency = selectedCurrency.value;
     form.post(route('withdrawals.store'), {
         onSuccess: () => {
             form.reset('amount');
-            form.payout_details = { bank_name: '', account_name: '', account_number: '', routing_or_swift: '' };
+            form.payout_details = {
+                bank_name: '',
+                account_name: '',
+                account_number: '',
+                routing_or_swift: '',
+            };
         },
     });
 };
+
+const formatMoney = (val, curr = 'NGN') => {
+    return new Intl.NumberFormat('en-NG', {
+        style: 'currency',
+        currency: curr || 'NGN',
+        maximumFractionDigits: 2,
+    }).format(val || 0);
+};
+
+const formatDate = (dateStr) => {
+    if (!dateStr) return '—';
+    return new Date(dateStr).toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    });
+};
+
+const tableColumns = [
+    { label: 'Reference', align: 'left' },
+    { label: 'Gross Amount', align: 'right' },
+    { label: 'Fee Deducted', align: 'right' },
+    { label: 'Net Disbursed', align: 'right' },
+    { label: 'Channel', align: 'left' },
+    { label: 'Status', align: 'center' },
+    { label: 'Date', align: 'right' },
+];
 </script>
 
 <template>
-    <Head title="Withdrawals & Payouts" />
+    <Head title="Withdrawals & Liquid Payouts" />
 
     <AuthenticatedLayout>
         <template #header>
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">Withdrawals & Payouts</h2>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-black text-slate-900 tracking-tight">Withdrawals & Liquid Payouts</h1>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Disburse cleared cash reserves from your double-entry ledger accounts to your commercial bank accounts.
+                    </p>
+                </div>
+                <div>
+                    <Link
+                        :href="route('investor.portfolio')"
+                        class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition"
+                    >
+                        &larr; Back to Portfolio
+                    </Link>
+                </div>
+            </div>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-8">
-                <!-- Flash Notification -->
-                <div v-if="$page.props.flash?.success" class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold">
+        <div class="py-8">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+                <!-- Notifications -->
+                <div v-if="$page.props.flash?.success" class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-bold flex items-center gap-2">
+                    <svg class="h-4 w-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
                     {{ $page.props.flash.success }}
                 </div>
-                <div v-if="$page.props.errors && Object.keys($page.props.errors).length > 0" class="p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-xs font-semibold">
+                <div v-if="$page.props.errors && Object.keys($page.props.errors).length > 0" class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-bold">
                     <ul class="list-disc pl-5 space-y-1">
                         <li v-for="(err, key) in $page.props.errors" :key="key">{{ err }}</li>
                     </ul>
                 </div>
 
-                <!-- Monthly Quota Overview Cards -->
+                <!-- Currency Selection & Balance Overview Cards -->
                 <div>
-                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Available Balances & Monthly Limits</h3>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            Select Currency Balance to Withdraw
+                        </span>
+                        <span class="text-[11px] text-slate-400">
+                            Active Currency: <strong class="text-blue-600 font-mono">{{ selectedCurrency }}</strong>
+                        </span>
+                    </div>
+
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div
                             v-for="policy in currencyPolicies"
                             :key="policy.currency"
-                            @click="selectedCurrency = policy.currency"
-                            :class="selectedCurrency === policy.currency ? 'ring-2 ring-indigo-600 bg-indigo-50/30' : 'bg-white'"
-                            class="p-5 rounded-2xl shadow-sm border border-gray-100 cursor-pointer transition"
+                            @click="selectCurrency(policy.currency)"
+                            :class="[
+                                'p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between',
+                                selectedCurrency === policy.currency
+                                    ? 'bg-blue-50/50 border-blue-500 shadow-md ring-2 ring-blue-500/20'
+                                    : 'bg-white border-slate-200/80 shadow-sm hover:border-slate-300'
+                            ]"
                         >
-                            <div class="flex justify-between items-center text-xs font-bold text-gray-500 mb-2">
+                            <div class="flex justify-between items-center text-xs font-bold text-slate-500 mb-2">
                                 <span>{{ policy.currency }} Wallet</span>
-                                <span class="bg-gray-100 px-2 py-0.5 rounded">{{ policy.symbol }}</span>
+                                <span class="bg-white px-2 py-0.5 rounded border border-slate-200 font-mono font-bold text-slate-700">
+                                    {{ policy.symbol }}
+                                </span>
                             </div>
-                            <div class="text-xl font-black text-gray-900 mb-2">
-                                {{ policy.symbol }} {{ Number(policy.available_balance).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}
+                            <div class="text-2xl font-black text-slate-900 font-mono mb-3">
+                                {{ policy.symbol }} {{ Number(policy.available_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}
                             </div>
-                            <div class="border-t border-gray-100 pt-2 text-xs space-y-1 text-gray-500">
+                            <div class="border-t border-slate-100 pt-2 text-xs space-y-1 text-slate-500">
                                 <div class="flex justify-between">
                                     <span>Monthly Quota:</span>
-                                    <span class="font-bold text-gray-700">{{ Number(policy.monthly_limit).toLocaleString() }}</span>
+                                    <span class="font-bold text-slate-700 font-mono">{{ Number(policy.monthly_limit || 0).toLocaleString() }}</span>
                                 </div>
                                 <div class="flex justify-between">
-                                    <span>Remaining:</span>
-                                    <span class="font-bold text-indigo-600">{{ Number(policy.monthly_remaining).toLocaleString() }}</span>
+                                    <span>Remaining Quota:</span>
+                                    <span class="font-bold text-blue-600 font-mono">{{ Number(policy.monthly_remaining || 0).toLocaleString() }}</span>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Withdrawal Form & Fee Preview -->
-                <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100">
-                    <h3 class="text-lg font-bold text-gray-900 mb-1">Request {{ selectedCurrency }} Withdrawal</h3>
-                    <p class="text-xs text-gray-500 mb-6">Funds will be immediately reserved and processed to your designated bank account.</p>
+                <!-- Withdrawal Form & Fee Calculation Preview -->
+                <FinCard :title="`Request ${selectedCurrency} Disbursement`">
+                    <template #header>
+                        <div>
+                            <h3 class="font-bold text-base text-slate-900">Request {{ selectedCurrency }} Disbursement</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Funds will be immediately placed in ledger escrow and processed to your designated bank account.
+                            </p>
+                        </div>
+                    </template>
 
-                    <form @submit.prevent="submitWithdrawal" class="space-y-6 max-w-2xl">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <form @submit.prevent="submitWithdrawal" class="space-y-6 max-w-3xl">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1">Withdrawal Amount ({{ selectedCurrency }})</label>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Withdrawal Amount ({{ selectedCurrency }})
+                                </label>
                                 <input
                                     v-model.number="form.amount"
                                     type="number"
                                     step="0.01"
                                     :min="currentPolicy.min_amount"
+                                    :max="currentPolicy.available_balance"
                                     required
                                     placeholder="Enter amount"
-                                    class="w-full text-sm font-bold rounded-lg border-gray-300 focus:ring-indigo-500"
+                                    class="w-full text-sm font-bold font-mono rounded-xl border-slate-300 focus:ring-blue-500 focus:border-blue-500"
                                 />
-                                <span class="text-[11px] text-gray-400 mt-1 block">Min. withdrawal: {{ selectedCurrency }} {{ currentPolicy.min_amount }}</span>
+                                <span class="text-[11px] text-slate-400 mt-1 block">
+                                    Min. amount: {{ selectedCurrency }} {{ Number(currentPolicy.min_amount || 0).toLocaleString() }}
+                                </span>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1">Payout Channel</label>
-                                <select v-model="form.payout_method" class="w-full text-sm rounded-lg border-gray-300">
-                                    <option value="bank_wire">Bank Wire Transfer</option>
-                                    <option value="paystack_transfer">Paystack Local Transfer</option>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Disbursement Rail</label>
+                                <select
+                                    v-model="form.payout_method"
+                                    class="w-full text-xs font-semibold rounded-xl border-slate-300 focus:ring-blue-500 focus:border-blue-500"
+                                >
+                                    <option value="bank_wire">Commercial Bank Wire Transfer</option>
+                                    <option value="paystack_transfer">Paystack Automated Transfer</option>
                                     <option value="ach">ACH Transfer</option>
                                 </select>
+                                <span class="text-[11px] text-slate-400 mt-1 block">Standard clearing window: 24–48 banking hours</span>
                             </div>
                         </div>
 
-                        <!-- Banking Destination Details -->
-                        <div class="p-4 bg-gray-50 rounded-xl space-y-4 border border-gray-100">
-                            <h4 class="text-xs font-bold text-gray-700 uppercase">Beneficiary Bank Details</h4>
+                        <!-- Beneficiary Bank Details -->
+                        <div class="p-5 bg-slate-50 rounded-2xl space-y-4 border border-slate-200/80">
+                            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                Beneficiary Bank Account Details
+                            </h4>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-xs font-semibold text-gray-600 mb-1">Bank Name</label>
-                                    <input v-model="form.payout_details.bank_name" type="text" required class="w-full text-xs rounded-lg border-gray-300" />
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Bank Name</label>
+                                    <input
+                                        v-model="form.payout_details.bank_name"
+                                        type="text"
+                                        required
+                                        placeholder="e.g. Zenith Bank, Access, Citibank"
+                                        class="w-full text-xs rounded-xl border-slate-300 focus:ring-blue-500 focus:border-blue-500"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-gray-600 mb-1">Account Holder Name</label>
-                                    <input v-model="form.payout_details.account_name" type="text" required class="w-full text-xs rounded-lg border-gray-300" />
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Account Holder Full Name</label>
+                                    <input
+                                        v-model="form.payout_details.account_name"
+                                        type="text"
+                                        required
+                                        placeholder="Must match KYC identity"
+                                        class="w-full text-xs rounded-xl border-slate-300 focus:ring-blue-500 focus:border-blue-500"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-gray-600 mb-1">Account Number / IBAN</label>
-                                    <input v-model="form.payout_details.account_number" type="text" required class="w-full text-xs rounded-lg border-gray-300" />
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Account Number / NUBAN / IBAN</label>
+                                    <input
+                                        v-model="form.payout_details.account_number"
+                                        type="text"
+                                        required
+                                        placeholder="Account Number"
+                                        class="w-full text-xs font-mono rounded-xl border-slate-300 focus:ring-blue-500 focus:border-blue-500"
+                                    />
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-gray-600 mb-1">SWIFT / Routing / Sort Code</label>
-                                    <input v-model="form.payout_details.routing_or_swift" type="text" class="w-full text-xs rounded-lg border-gray-300" />
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">SWIFT / Routing / Sort Code (Optional)</label>
+                                    <input
+                                        v-model="form.payout_details.routing_or_swift"
+                                        type="text"
+                                        placeholder="SWIFT or Sort Code"
+                                        class="w-full text-xs font-mono rounded-xl border-slate-300 focus:ring-blue-500 focus:border-blue-500"
+                                    />
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Fee Preview Box -->
-                        <div class="bg-indigo-50 p-4 rounded-xl text-xs space-y-2 text-indigo-900 border border-indigo-100">
-                            <div class="flex justify-between">
-                                <span>Estimated Processing Fee:</span>
-                                <span class="font-bold">{{ selectedCurrency }} {{ estimatedFee }}</span>
+                        <!-- Live Fee Preview Box -->
+                        <div class="bg-blue-50/60 p-4 rounded-2xl text-xs space-y-2 text-slate-800 border border-blue-100">
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-600">Disbursement Processing Fee:</span>
+                                <span class="font-mono font-bold text-slate-900">{{ selectedCurrency }} {{ estimatedFee }}</span>
                             </div>
-                            <div class="flex justify-between text-sm font-extrabold border-t border-indigo-100 pt-2">
-                                <span>Net Payout to Bank:</span>
-                                <span class="text-indigo-700">{{ selectedCurrency }} {{ netPayout }}</span>
+                            <div class="flex justify-between items-center text-sm font-black border-t border-blue-200/60 pt-2 text-slate-900">
+                                <span>Net Expected Payout:</span>
+                                <span class="font-mono text-blue-600 text-base">{{ selectedCurrency }} {{ netPayout }}</span>
                             </div>
                         </div>
 
                         <button
                             type="submit"
-                            :disabled="form.processing || form.amount <= 0"
-                            class="w-full py-3 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-500 transition shadow-sm disabled:opacity-50"
+                            :disabled="form.processing || form.amount <= 0 || form.amount > currentPolicy.available_balance"
+                            class="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition shadow-sm shadow-blue-500/20 disabled:opacity-50"
                         >
-                            Submit Withdrawal Request
+                            {{ form.processing ? 'Submitting Request...' : `Submit ${selectedCurrency} Withdrawal Request` }}
                         </button>
                     </form>
-                </div>
+                </FinCard>
 
-                <!-- Withdrawal History Table -->
-                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div class="p-6 border-b border-gray-100">
-                        <h3 class="text-base font-bold text-gray-900">Withdrawal Transaction History</h3>
-                    </div>
+                <!-- Withdrawal History Data Table -->
+                <FinCard noPadding>
+                    <template #header>
+                        <div>
+                            <h3 class="font-bold text-base text-slate-900">Withdrawal Transaction History</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Audit log of your requested and disbursed payouts</p>
+                        </div>
+                    </template>
 
-                    <div v-if="withdrawals.data?.length > 0" class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-gray-50 text-gray-500 uppercase tracking-wider font-semibold border-b border-gray-100">
-                                <tr>
-                                    <th class="px-6 py-3">Reference</th>
-                                    <th class="px-6 py-3">Gross Amount</th>
-                                    <th class="px-6 py-3">Fee</th>
-                                    <th class="px-6 py-3">Net Disbursed</th>
-                                    <th class="px-6 py-3">Status</th>
-                                    <th class="px-6 py-3">Date</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <tr v-for="w in withdrawals.data" :key="w.id" class="hover:bg-gray-50">
-                                    <td class="px-6 py-4 font-mono text-gray-700">{{ w.uuid.substring(0, 8) }}...</td>
-                                    <td class="px-6 py-4 font-bold text-gray-900">{{ w.currency }} {{ Number(w.requested_amount).toLocaleString() }}</td>
-                                    <td class="px-6 py-4 text-gray-400">{{ w.currency }} {{ Number(w.fee_amount).toLocaleString() }}</td>
-                                    <td class="px-6 py-4 font-black text-indigo-700">{{ w.currency }} {{ Number(w.net_payout_amount).toLocaleString() }}</td>
-                                    <td class="px-6 py-4">
-                                        <span
-                                            :class="{
-                                                'bg-emerald-100 text-emerald-800': w.status === 'completed',
-                                                'bg-amber-100 text-amber-800': w.status === 'pending_review' || w.status === 'processing',
-                                                'bg-red-100 text-red-800': w.status === 'rejected',
-                                            }"
-                                            class="px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize"
-                                        >
-                                            {{ w.status.replace('_', ' ') }}
-                                        </span>
-                                    </td>
-                                    <td class="px-6 py-4 text-gray-500">{{ new Date(w.created_at).toLocaleDateString() }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div v-else class="text-center py-12 text-gray-400 text-xs">
-                        No withdrawal requests recorded.
-                    </div>
-                </div>
+                    <DataTable
+                        :columns="tableColumns"
+                        :itemsCount="withdrawals.data?.length || 0"
+                        emptyTitle="No withdrawal requests recorded"
+                        emptyMessage="When you initiate wallet withdrawals, your historical disbursements will appear here."
+                        emptyIcon="💳"
+                    >
+                        <tr
+                            v-for="w in withdrawals.data"
+                            :key="w.id"
+                            class="hover:bg-slate-50/70 transition"
+                        >
+                            <!-- Reference -->
+                            <td class="px-6 py-4 font-mono text-xs font-bold text-slate-700">
+                                {{ w.uuid?.substring(0, 8) }}...
+                            </td>
+
+                            <!-- Gross Amount -->
+                            <td class="px-6 py-4 text-right font-mono font-bold text-slate-900 text-xs">
+                                {{ formatMoney(w.requested_amount, w.currency) }}
+                            </td>
+
+                            <!-- Fee -->
+                            <td class="px-6 py-4 text-right font-mono text-slate-500 text-xs">
+                                {{ formatMoney(w.fee_amount, w.currency) }}
+                            </td>
+
+                            <!-- Net Disbursed -->
+                            <td class="px-6 py-4 text-right font-mono font-black text-blue-600 text-xs">
+                                {{ formatMoney(w.net_payout_amount, w.currency) }}
+                            </td>
+
+                            <!-- Channel -->
+                            <td class="px-6 py-4 capitalize text-slate-600 text-xs">
+                                {{ w.payout_method?.replace(/_/g, ' ') }}
+                            </td>
+
+                            <!-- Status -->
+                            <td class="px-6 py-4 text-center">
+                                <StatusBadge :status="w.status" size="sm" />
+                            </td>
+
+                            <!-- Date -->
+                            <td class="px-6 py-4 text-right font-mono text-slate-500 text-xs">
+                                {{ formatDate(w.created_at) }}
+                            </td>
+                        </tr>
+
+                        <template #empty>
+                            <div class="py-12 px-6 text-center space-y-3">
+                                <div class="h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-xl">
+                                    💳
+                                </div>
+                                <h4 class="text-sm font-bold text-slate-800">No withdrawal requests recorded</h4>
+                                <p class="text-xs text-slate-500 max-w-sm mx-auto">
+                                    Your withdrawal requests and disbursed payouts will be tracked here with complete status updates.
+                                </p>
+                            </div>
+                        </template>
+                    </DataTable>
+
+                    <!-- Pagination -->
+                    <template v-if="withdrawals.links && withdrawals.links.length > 3" #footer>
+                        <div class="flex items-center justify-between text-xs text-slate-500">
+                            <div>
+                                Showing {{ withdrawals.from || 0 }} to {{ withdrawals.to || 0 }} of {{ withdrawals.total || 0 }} requests
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <Component
+                                    :is="link.url ? Link : 'span'"
+                                    v-for="(link, idx) in withdrawals.links"
+                                    :key="idx"
+                                    :href="link.url"
+                                    v-html="link.label"
+                                    :class="[
+                                        'px-2.5 py-1 rounded-lg text-xs font-medium transition',
+                                        link.active ? 'bg-blue-600 text-white font-bold' : link.url ? 'text-slate-700 hover:bg-slate-200' : 'text-slate-300 pointer-events-none'
+                                    ]"
+                                />
+                            </div>
+                        </div>
+                    </template>
+                </FinCard>
             </div>
         </div>
     </AuthenticatedLayout>

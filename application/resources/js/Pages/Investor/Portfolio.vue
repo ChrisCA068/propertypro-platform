@@ -1,138 +1,345 @@
 <script setup>
+import { computed } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import FinCard from '@/Components/FinCard.vue';
+import KpiStat from '@/Components/KpiStat.vue';
+import DataTable from '@/Components/DataTable.vue';
+import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link } from '@inertiajs/vue3';
 
-defineProps({
-    investments: Array,
-    wallets: Array,
-    exitSettlements: Array,
+const props = defineProps({
+    investments: {
+        type: Array,
+        default: () => [],
+    },
+    wallets: {
+        type: Array,
+        default: () => [],
+    },
+    exitSettlements: {
+        type: Array,
+        default: () => [],
+    },
 });
+
+const formatMoney = (val, curr = 'NGN') => {
+    return new Intl.NumberFormat('en-NG', {
+        style: 'currency',
+        currency: curr || 'NGN',
+        maximumFractionDigits: 2,
+    }).format(val || 0);
+};
+
+const formatDate = (dateStr) => {
+    if (!dateStr) return 'Pending Clearance';
+    return new Date(dateStr).toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    });
+};
+
+const totalInvested = computed(() => {
+    return props.investments
+        .filter(inv => ['allotted', 'active'].includes(inv.status))
+        .reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
+});
+
+const totalUnits = computed(() => {
+    return props.investments
+        .filter(inv => ['allotted', 'active'].includes(inv.status))
+        .reduce((sum, inv) => sum + Number(inv.units_count || 0), 0);
+});
+
+const totalExitProceeds = computed(() => {
+    return props.exitSettlements.reduce((sum, s) => sum + Number(s.net_proceeds_payable || 0), 0);
+});
+
+const tableColumns = [
+    { label: 'Property Asset', align: 'left' },
+    { label: 'Units Held', align: 'center' },
+    { label: 'Unit Price', align: 'right' },
+    { label: 'Total Investment', align: 'right' },
+    { label: 'Status', align: 'center' },
+    { label: 'Allotted Date', align: 'left' },
+    { label: 'Actions', align: 'right' },
+];
+
+const exitTableColumns = [
+    { label: 'Liquidated Property Asset', align: 'left' },
+    { label: 'Acquisition Cost', align: 'right' },
+    { label: 'Ownership Share', align: 'center' },
+    { label: 'Net Proceeds Credited', align: 'right' },
+    { label: 'Settlement Date', align: 'right' },
+];
 </script>
 
 <template>
-    <Head title="Investor Portfolio & Wallets" />
+    <Head title="Investor Portfolio & Holdings" />
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">My Investment Portfolio</h2>
-                <div class="flex space-x-3">
-                    <Link :href="route('investor.ownership.index')" class="text-xs bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-emerald-500">
-                        📜 Legal Ownership Register
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-black text-slate-900 tracking-tight">My Investment Portfolio</h1>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Track verified property positions, multi-currency ledger balances, and realized capital exits.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <Link
+                        :href="route('investor.ownership.index')"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm"
+                    >
+                        <svg class="h-4 w-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Legal Ownership Register
                     </Link>
-                    <Link :href="route('properties.index')" class="text-xs bg-indigo-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-500">
-                        Explore Opportunities
+                    <Link
+                        :href="route('properties.index')"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition shadow-sm shadow-blue-500/20"
+                    >
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                        Explore Marketplace
                     </Link>
                 </div>
             </div>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-8">
-                <!-- Multi-Currency Wallet Balances -->
+        <div class="py-8">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+                <!-- Top Summary KPI Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <KpiStat
+                        label="Active Invested Capital"
+                        :value="totalInvested"
+                        currency="₦"
+                        subtext="Allotted Assets"
+                        :subtextValue="`${investments.length} Positions`"
+                        icon="💼"
+                        variant="default"
+                    />
+
+                    <KpiStat
+                        label="Total Units Owned"
+                        :value="totalUnits"
+                        subtext="Fractional Units"
+                        subtextValue="Direct Title Share"
+                        icon="🏢"
+                        variant="blue"
+                    />
+
+                    <KpiStat
+                        label="Active Currencies"
+                        :value="wallets.length"
+                        subtext="Multi-Currency Balances"
+                        subtextValue="Ledger-Backed"
+                        icon="🌐"
+                        variant="emerald"
+                        actionLabel="Withdraw Desk"
+                        :actionHref="route('withdrawals.index')"
+                    />
+
+                    <KpiStat
+                        label="Realized Exit Proceeds"
+                        :value="totalExitProceeds"
+                        currency="₦"
+                        subtext="Liquidated Positions"
+                        :subtextValue="`${exitSettlements.length} Exits`"
+                        icon="💰"
+                        variant="amber"
+                    />
+                </div>
+
+                <!-- Multi-Currency Wallet Balances Cards -->
                 <div>
-                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Multi-Currency Wallet Balances</h3>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Multi-Currency Wallet Balances</span>
+                        <Link :href="route('withdrawals.index')" class="text-xs font-bold text-blue-600 hover:text-blue-500">
+                            Withdraw Funds &rarr;
+                        </Link>
+                    </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div
                             v-for="wallet in wallets"
                             :key="wallet.currency"
-                            class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between"
+                            class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between hover:border-slate-300 transition"
                         >
-                            <div>
-                                <span class="text-xs font-bold text-gray-500 block mb-1">{{ wallet.name }}</span>
-                                <span class="text-xl font-black text-gray-900">
-                                    {{ wallet.symbol }} {{ Number(wallet.balance).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}
+                            <div class="space-y-1">
+                                <span class="text-xs font-bold text-slate-500 block">{{ wallet.name }}</span>
+                                <span class="text-xl font-black text-slate-900 font-mono">
+                                    {{ wallet.symbol }} {{ Number(wallet.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}
                                 </span>
+                                <div class="pt-1">
+                                    <Link :href="route('withdrawals.index')" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700">
+                                        Request Payout &rarr;
+                                    </Link>
+                                </div>
                             </div>
-                            <span class="text-xs font-mono font-bold px-2 py-1 bg-gray-100 text-gray-600 rounded">
+                            <span class="text-xs font-mono font-bold px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg border border-slate-200">
                                 {{ wallet.currency }}
                             </span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Active Investments Table -->
-                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+                <!-- Active Investments Data Table -->
+                <FinCard noPadding>
+                    <template #header>
                         <div>
-                            <h3 class="text-base font-bold text-gray-900">Property Investments</h3>
-                            <p class="text-xs text-gray-500">Your fractional units and whole property holdings</p>
+                            <h3 class="font-bold text-base text-slate-900">Property Investments & Holdings</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Your documented fractional units and whole property holdings</p>
                         </div>
-                    </div>
+                    </template>
+                    <template #actions>
+                        <Link
+                            :href="route('properties.index')"
+                            class="text-xs font-bold text-blue-600 hover:text-blue-500"
+                        >
+                            Add Position &rarr;
+                        </Link>
+                    </template>
 
-                    <div v-if="investments.length > 0" class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-gray-50 text-gray-500 uppercase tracking-wider font-semibold border-b border-gray-100">
-                                <tr>
-                                    <th class="px-6 py-3">Property</th>
-                                    <th class="px-6 py-3">Units Held</th>
-                                    <th class="px-6 py-3">Total Investment</th>
-                                    <th class="px-6 py-3">Status</th>
-                                    <th class="px-6 py-3">Allotted Date</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <tr v-for="inv in investments" :key="inv.id" class="hover:bg-gray-50 transition">
-                                    <td class="px-6 py-4 font-semibold text-gray-900">{{ inv.property?.title }}</td>
-                                    <td class="px-6 py-4">{{ inv.units_count }}</td>
-                                    <td class="px-6 py-4 font-bold text-gray-900">
-                                        {{ inv.currency }} {{ Number(inv.total_amount).toLocaleString() }}
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        <span
-                                            :class="{
-                                                'bg-emerald-100 text-emerald-800': inv.status === 'allotted' || inv.status === 'active',
-                                                'bg-amber-100 text-amber-800': inv.status === 'pending_payment' || inv.status === 'escrow_held',
-                                                'bg-indigo-100 text-indigo-800': inv.status === 'exited',
-                                            }"
-                                            class="px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize"
-                                        >
-                                            {{ inv.status.replace('_', ' ') }}
+                    <DataTable
+                        :columns="tableColumns"
+                        :itemsCount="investments.length"
+                        emptyTitle="No property investments recorded yet"
+                        emptyMessage="Browse cleared real estate assets and purchase fractional units to start building your portfolio."
+                        emptyIcon="🏢"
+                    >
+                        <tr
+                            v-for="inv in investments"
+                            :key="inv.id"
+                            class="hover:bg-slate-50/70 transition"
+                        >
+                            <!-- Property -->
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="h-12 w-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200">
+                                        <img
+                                            v-if="inv.property?.media?.[0]?.external_url"
+                                            :src="inv.property.media[0].external_url"
+                                            :alt="inv.property.title"
+                                            class="h-full w-full object-cover"
+                                        />
+                                        <div v-else class="h-full w-full flex items-center justify-center text-slate-400">
+                                            🏢
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-bold text-slate-900 text-xs">{{ inv.property?.title || 'Property Asset' }}</span>
+                                            <StatusBadge :status="inv.investment_model || 'fractional'" size="sm" />
+                                        </div>
+                                        <span class="block text-slate-400 text-[11px] mt-0.5">
+                                            {{ inv.property?.location_city }}, {{ inv.property?.location_country }}
                                         </span>
-                                    </td>
-                                    <td class="px-6 py-4 text-gray-500">
-                                        {{ inv.allotted_at ? new Date(inv.allotted_at).toLocaleDateString() : 'Pending Clearance' }}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div v-else class="text-center py-12 text-gray-400 text-xs">
-                        No property investments recorded yet.
-                    </div>
-                </div>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- Units Held -->
+                            <td class="px-6 py-4 text-center font-mono font-bold text-slate-900">
+                                {{ inv.units_count }}
+                            </td>
+
+                            <!-- Unit Price -->
+                            <td class="px-6 py-4 text-right font-mono text-slate-600">
+                                {{ formatMoney(inv.unit_price, inv.currency) }}
+                            </td>
+
+                            <!-- Total Investment -->
+                            <td class="px-6 py-4 text-right font-mono font-black text-slate-900">
+                                {{ formatMoney(inv.total_amount, inv.currency) }}
+                            </td>
+
+                            <!-- Status -->
+                            <td class="px-6 py-4 text-center">
+                                <StatusBadge :status="inv.status" size="sm" />
+                            </td>
+
+                            <!-- Allotted Date -->
+                            <td class="px-6 py-4 text-slate-500 font-mono text-xs">
+                                {{ formatDate(inv.allotted_at || inv.created_at) }}
+                            </td>
+
+                            <!-- Actions -->
+                            <td class="px-6 py-4 text-right">
+                                <Link
+                                    v-if="inv.property?.slug"
+                                    :href="route('properties.show', inv.property.slug)"
+                                    class="text-xs font-bold text-blue-600 hover:text-blue-500"
+                                >
+                                    Asset Details &rarr;
+                                </Link>
+                                <span v-else class="text-slate-400 text-xs">—</span>
+                            </td>
+                        </tr>
+
+                        <template #empty>
+                            <div class="py-12 px-6 text-center space-y-3">
+                                <div class="h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-xl">
+                                    🏢
+                                </div>
+                                <h4 class="text-sm font-bold text-slate-800">No property investments recorded yet</h4>
+                                <p class="text-xs text-slate-500 max-w-sm mx-auto">
+                                    Explore legally cleared real estate assets and purchase fractional units to start earning periodic rental income.
+                                </p>
+                                <Link
+                                    :href="route('properties.index')"
+                                    class="inline-flex px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 shadow-sm"
+                                >
+                                    Explore Opportunities
+                                </Link>
+                            </div>
+                        </template>
+                    </DataTable>
+                </FinCard>
 
                 <!-- Capital Gain Exit Proceeds History -->
-                <div v-if="exitSettlements.length > 0" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div class="p-6 border-b border-gray-100">
-                        <h3 class="text-base font-bold text-gray-900">Realized Capital Gain Exit Proceeds</h3>
-                        <p class="text-xs text-gray-500">Net proceeds realized from liquidated property positions credited to your wallets</p>
-                    </div>
+                <div v-if="exitSettlements?.length > 0">
+                    <FinCard noPadding>
+                        <template #header>
+                            <div>
+                                <h3 class="font-bold text-base text-slate-900">Realized Capital Gain Exit Proceeds</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    Net proceeds realized from liquidated property positions credited to your wallets
+                                </p>
+                            </div>
+                        </template>
 
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-gray-50 text-gray-500 uppercase tracking-wider font-semibold border-b border-gray-100">
-                                <tr>
-                                    <th class="px-6 py-3">Property</th>
-                                    <th class="px-6 py-3">Acquisition Cost</th>
-                                    <th class="px-6 py-3">Ownership Share</th>
-                                    <th class="px-6 py-3">Net Proceeds Payable</th>
-                                    <th class="px-6 py-3">Settlement Date</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <tr v-for="exit in exitSettlements" :key="exit.id">
-                                    <td class="px-6 py-4 font-semibold text-gray-900">{{ exit.property_exit?.property?.title }}</td>
-                                    <td class="px-6 py-4 text-gray-500">{{ exit.currency }} {{ Number(exit.acquisition_amount).toLocaleString() }}</td>
-                                    <td class="px-6 py-4 font-mono">{{ (Number(exit.ownership_percentage) * 100).toFixed(2) }}%</td>
-                                    <td class="px-6 py-4 font-black text-emerald-600">
-                                        {{ exit.currency }} {{ Number(exit.net_proceeds_payable).toLocaleString() }}
-                                    </td>
-                                    <td class="px-6 py-4 text-gray-500">{{ new Date(exit.settled_at).toLocaleDateString() }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                        <DataTable
+                            :columns="exitTableColumns"
+                            :itemsCount="exitSettlements.length"
+                            emptyTitle="No liquidated exits"
+                            emptyIcon="💰"
+                        >
+                            <tr
+                                v-for="settle in exitSettlements"
+                                :key="settle.id"
+                                class="hover:bg-slate-50/70 transition"
+                            >
+                                <td class="px-6 py-4 font-bold text-slate-900">
+                                    {{ settle.property_exit?.property?.title || 'Property Asset' }}
+                                </td>
+                                <td class="px-6 py-4 text-right font-mono text-slate-600">
+                                    {{ formatMoney(settle.acquisition_cost, settle.currency) }}
+                                </td>
+                                <td class="px-6 py-4 text-center font-mono font-bold text-slate-800">
+                                    {{ Number(settle.ownership_percentage || 0).toFixed(4) }}%
+                                </td>
+                                <td class="px-6 py-4 text-right font-mono font-black text-emerald-600">
+                                    +{{ formatMoney(settle.net_proceeds_payable, settle.currency) }}
+                                </td>
+                                <td class="px-6 py-4 text-right font-mono text-slate-500">
+                                    {{ formatDate(settle.settled_at) }}
+                                </td>
+                            </tr>
+                        </DataTable>
+                    </FinCard>
                 </div>
             </div>
         </div>
