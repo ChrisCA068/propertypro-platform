@@ -1,10 +1,13 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import FinCard from '@/Components/FinCard.vue';
+import StatusBadge from '@/Components/StatusBadge.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 const props = defineProps({
     agentProfile: {
@@ -21,7 +24,7 @@ const form = useForm({
     business_address: props.agentProfile?.business_address || '',
     city: props.agentProfile?.city || '',
     state: props.agentProfile?.state || '',
-    country: props.agentProfile?.country || '',
+    country: props.agentProfile?.country || 'Nigeria',
 });
 
 const submitCorrection = () => {
@@ -29,140 +32,331 @@ const submitCorrection = () => {
         preserveScroll: true,
     });
 };
+
+const currentStatus = computed(() => {
+    return props.agentProfile?.agent_status || 'pending_review';
+});
+
+const timelineSteps = computed(() => {
+    const status = currentStatus.value;
+    return [
+        {
+            title: 'Application Lodged',
+            desc: props.agentProfile?.submitted_at ? `Submitted on ${props.agentProfile.submitted_at}` : 'Registration credentials submitted',
+            completed: true,
+            current: false,
+        },
+        {
+            title: 'Compliance & Legal Verification',
+            desc: status === 'approved'
+                ? `Approved on ${props.agentProfile?.reviewed_at || 'record'}`
+                : status === 'correction_required'
+                    ? 'Administrator requested clarifications'
+                    : status === 'rejected'
+                        ? 'Application declined by compliance'
+                        : 'Under administrative due diligence',
+            completed: status === 'approved',
+            current: status === 'pending_review' || status === 'correction_required',
+            failed: status === 'rejected' || status === 'correction_required',
+        },
+        {
+            title: 'Syndicate Engine Activation',
+            desc: status === 'approved' ? 'Accredited with multi-tier commission capability' : 'Awaiting compliance clearance',
+            completed: status === 'approved',
+            current: false,
+        },
+    ];
+});
 </script>
 
 <template>
-    <Head title="Agent Onboarding Status — PropertyPro" />
+    <Head title="Agent Accreditation Status — PropertyPro" />
 
     <AuthenticatedLayout>
         <template #header>
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Agent Onboarding Status
-            </h2>
-        </template>
-
-        <div class="py-12">
-            <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
-                <!-- Flash Messages -->
-                <div v-if="page.props.flash?.success" class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
-                    {{ page.props.flash.success }}
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <Link
+                            :href="route('dashboard')"
+                            class="text-xs font-semibold text-slate-400 hover:text-slate-600 flex items-center gap-1 transition-colors"
+                        >
+                            <span>&larr;</span>
+                            <span>Dashboard</span>
+                        </Link>
+                        <span class="text-slate-300">/</span>
+                        <h1 class="text-2xl font-black text-slate-900 tracking-tight">Agent Accreditation Desk</h1>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1.5">
+                        Statutory compliance, professional real estate licensing, and affiliate syndication clearance.
+                    </p>
                 </div>
 
-                <!-- Status 1: Pending Review -->
-                <div v-if="props.agentProfile?.agent_status === 'pending_review'" class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
-                    <div class="flex items-center space-x-4">
-                        <div class="p-3 bg-amber-100 text-amber-600 rounded-full">
-                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="flex items-center gap-2">
+                    <StatusBadge :status="currentStatus" />
+                </div>
+            </div>
+        </template>
+
+        <div class="py-8">
+            <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+                <!-- Flash Notification Banner -->
+                <div v-if="page.props.flash?.success" class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl shadow-sm text-sm font-semibold flex items-center gap-3">
+                    <svg class="h-5 w-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>{{ page.props.flash.success }}</span>
+                </div>
+
+                <!-- 1. Compliance Progress Stepper -->
+                <FinCard noPadding>
+                    <div class="p-6 border-b border-slate-100">
+                        <h2 class="text-base font-bold text-slate-900 tracking-tight">Accreditation Lifecycle Progress</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Every institutional partner undergoes rigorous identity, license, and background due diligence.</p>
+                    </div>
+
+                    <div class="p-6">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
+                            <div
+                                v-for="(step, idx) in timelineSteps"
+                                :key="idx"
+                                class="flex items-start gap-4 relative"
+                            >
+                                <div
+                                    :class="[
+                                        'h-10 w-10 rounded-2xl flex items-center justify-center shrink-0 font-bold text-sm shadow-sm transition-all',
+                                        step.completed
+                                            ? 'bg-emerald-600 text-white shadow-emerald-600/20'
+                                            : step.failed
+                                                ? 'bg-amber-500 text-white shadow-amber-500/20'
+                                                : step.current
+                                                    ? 'bg-blue-600 text-white shadow-blue-600/20 ring-4 ring-blue-100'
+                                                    : 'bg-slate-100 text-slate-400'
+                                    ]"
+                                >
+                                    <svg v-if="step.completed" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                    </svg>
+                                    <svg v-else-if="step.failed" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                    </svg>
+                                    <span v-else>{{ idx + 1 }}</span>
+                                </div>
+
+                                <div class="space-y-1">
+                                    <h3 class="text-xs font-bold text-slate-900 leading-tight">{{ step.title }}</h3>
+                                    <p class="text-[11px] text-slate-500 leading-relaxed">{{ step.desc }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </FinCard>
+
+                <!-- 2. STATE A: Pending Review -->
+                <div v-if="currentStatus === 'pending_review'" class="space-y-6">
+                    <div class="bg-gradient-to-br from-slate-900 to-brand-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-6">
+                        <div class="h-16 w-16 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
+                            <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                         </div>
-                        <div>
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-                                Pending Administrator Review
-                            </span>
-                            <h3 class="text-xl font-bold text-gray-900 mt-1">Application Submitted</h3>
-                            <p class="text-sm text-gray-600">
-                                Your affiliate agent application was submitted on <span class="font-medium text-gray-800">{{ props.agentProfile?.submitted_at }}</span> and is currently being reviewed by compliance staff.
+                        <div class="space-y-2">
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                Review in Progress
+                            </div>
+                            <h3 class="text-xl font-bold tracking-tight text-white">Application Under Compliance Audit</h3>
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
+                                Your affiliate credentials were submitted on <strong class="text-white">{{ agentProfile?.submitted_at || 'recently' }}</strong>. Our regulatory compliance desk is currently validating your agency registration and real estate brokerage standing.
                             </p>
                         </div>
                     </div>
 
-                    <div class="mt-6 border-t border-gray-100 pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        <div>
-                            <span class="text-gray-500">Agency:</span>
-                            <span class="ml-2 font-medium text-gray-900">{{ props.agentProfile?.agency_name || 'Individual Affiliate' }}</span>
+                    <FinCard title="Submitted Agency Credentials" subtitle="Information submitted for statutory verification">
+                        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-xs">
+                            <div>
+                                <dt class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Agency / Brokerage Name</dt>
+                                <dd class="font-bold text-slate-900 mt-0.5">{{ agentProfile?.agency_name || 'Individual Affiliate' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Professional License Number</dt>
+                                <dd class="font-mono font-bold text-slate-900 mt-0.5">{{ agentProfile?.license_number || 'N/A' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Registered Business Address</dt>
+                                <dd class="font-medium text-slate-800 mt-0.5">{{ agentProfile?.business_address || '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Jurisdiction</dt>
+                                <dd class="font-medium text-slate-800 mt-0.5">
+                                    {{ [agentProfile?.city, agentProfile?.state, agentProfile?.country].filter(Boolean).join(', ') || 'Nigeria' }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </FinCard>
+                </div>
+
+                <!-- 3. STATE B: Correction Required -->
+                <div v-else-if="currentStatus === 'correction_required'" class="space-y-6">
+                    <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl p-6 sm:p-8 space-y-4 shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 bg-amber-100 text-amber-800 rounded-xl">
+                                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-amber-800">Action Required</span>
+                                <h3 class="text-lg font-bold text-slate-900">Administrator Requested Corrections</h3>
+                            </div>
                         </div>
-                        <div>
-                            <span class="text-gray-500">License / Reg:</span>
-                            <span class="ml-2 font-medium text-gray-900">{{ props.agentProfile?.license_number || 'N/A' }}</span>
+
+                        <div class="bg-white/80 p-4 rounded-2xl border border-amber-200 text-xs text-slate-800 space-y-1">
+                            <span class="font-bold text-amber-900 block">Feedback from Compliance Officer:</span>
+                            <p class="whitespace-pre-line leading-relaxed text-slate-700">
+                                {{ agentProfile?.admin_feedback || 'Please update your corporate documentation and business address.' }}
+                            </p>
                         </div>
+                    </div>
+
+                    <FinCard title="Update & Resubmit Credentials" subtitle="Please review and update the required fields below">
+                        <form @submit.prevent="submitCorrection" class="space-y-5">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <InputLabel for="agency_name" value="Agency / Brokerage Name *" />
+                                    <TextInput
+                                        id="agency_name"
+                                        type="text"
+                                        class="mt-1 block w-full text-xs"
+                                        v-model="form.agency_name"
+                                        required
+                                    />
+                                    <InputError class="mt-1" :message="form.errors.agency_name" />
+                                </div>
+
+                                <div>
+                                    <InputLabel for="license_number" value="Real Estate License / Registration Number" />
+                                    <TextInput
+                                        id="license_number"
+                                        type="text"
+                                        class="mt-1 block w-full text-xs font-mono"
+                                        v-model="form.license_number"
+                                        placeholder="e.g. BRK-2026-9942"
+                                    />
+                                    <InputError class="mt-1" :message="form.errors.license_number" />
+                                </div>
+                            </div>
+
+                            <div>
+                                <InputLabel for="business_address" value="Registered Business Address *" />
+                                <TextInput
+                                    id="business_address"
+                                    type="text"
+                                    class="mt-1 block w-full text-xs"
+                                    v-model="form.business_address"
+                                    required
+                                />
+                                <InputError class="mt-1" :message="form.errors.business_address" />
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div>
+                                    <InputLabel for="city" value="City *" />
+                                    <TextInput
+                                        id="city"
+                                        type="text"
+                                        class="mt-1 block w-full text-xs"
+                                        v-model="form.city"
+                                        required
+                                    />
+                                    <InputError class="mt-1" :message="form.errors.city" />
+                                </div>
+
+                                <div>
+                                    <InputLabel for="state" value="State / Region *" />
+                                    <TextInput
+                                        id="state"
+                                        type="text"
+                                        class="mt-1 block w-full text-xs"
+                                        v-model="form.state"
+                                        required
+                                    />
+                                    <InputError class="mt-1" :message="form.errors.state" />
+                                </div>
+
+                                <div>
+                                    <InputLabel for="country" value="Country *" />
+                                    <TextInput
+                                        id="country"
+                                        type="text"
+                                        class="mt-1 block w-full text-xs"
+                                        v-model="form.country"
+                                        required
+                                    />
+                                    <InputError class="mt-1" :message="form.errors.country" />
+                                </div>
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-100 flex items-center justify-end">
+                                <PrimaryButton :disabled="form.processing" class="text-xs font-bold px-6 py-2.5">
+                                    {{ form.processing ? 'Submitting to Review...' : 'Re-Submit Credentials for Approval' }}
+                                </PrimaryButton>
+                            </div>
+                        </form>
+                    </FinCard>
+                </div>
+
+                <!-- 4. STATE C: Rejected -->
+                <div v-else-if="currentStatus === 'rejected'" class="space-y-6">
+                    <div class="bg-rose-50 border-2 border-rose-300 rounded-3xl p-6 sm:p-8 space-y-4 shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 bg-rose-100 text-rose-800 rounded-xl">
+                                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-rose-800">Application Declined</span>
+                                <h3 class="text-lg font-bold text-slate-900">Affiliate Accreditation Declined</h3>
+                            </div>
+                        </div>
+
+                        <div class="bg-white/80 p-4 rounded-2xl border border-rose-200 text-xs text-slate-800 space-y-1">
+                            <span class="font-bold text-rose-900 block">Declination Rationale:</span>
+                            <p class="whitespace-pre-line leading-relaxed text-slate-700">
+                                {{ agentProfile?.admin_feedback || 'Your application did not satisfy the institutional accreditation requirements.' }}
+                            </p>
+                        </div>
+
+                        <p class="text-xs text-slate-600">
+                            If you believe this decision was reached in error, please contact institutional support at
+                            <a href="mailto:compliance@propertypro.com" class="text-blue-600 font-semibold underline">compliance@propertypro.com</a>.
+                        </p>
                     </div>
                 </div>
 
-                <!-- Status 2: Correction Required -->
-                <div v-else-if="props.agentProfile?.agent_status === 'correction_required'" class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6 border-l-4 border-amber-500">
-                    <div class="flex items-center space-x-3 mb-4">
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-                            Correction Required
-                        </span>
-                        <span class="text-xs text-gray-500">Reviewed: {{ props.agentProfile?.reviewed_at }}</span>
+                <!-- 5. STATE D: Approved -->
+                <div v-else class="space-y-6">
+                    <div class="bg-gradient-to-br from-slate-900 to-brand-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                        <div class="space-y-3">
+                            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                <svg class="h-3.5 w-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                </svg>
+                                <span>Accredited Licensed Partner</span>
+                            </div>
+                            <h3 class="text-xl sm:text-2xl font-black tracking-tight text-white">Accreditation Approved</h3>
+                            <p class="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
+                                Your agency account is fully accredited. You may syndicate luxury fractional real estate, distribute customized referral links, and earn 3-generation affiliate commissions.
+                            </p>
+                        </div>
+
+                        <Link
+                            :href="route('dashboard')"
+                            class="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/30 text-center shrink-0"
+                        >
+                            Proceed to Agent Console &rarr;
+                        </Link>
                     </div>
-
-                    <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
-                        <h4 class="text-sm font-semibold text-amber-900">Administrator Feedback:</h4>
-                        <p class="text-sm text-amber-800 mt-1 whitespace-pre-line">{{ props.agentProfile?.admin_feedback }}</p>
-                    </div>
-
-                    <form @submit.prevent="submitCorrection" class="space-y-4">
-                        <h4 class="font-medium text-gray-900">Update Application Details</h4>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <InputLabel for="agency_name" value="Agency Name *" />
-                                <TextInput id="agency_name" type="text" class="mt-1 block w-full" v-model="form.agency_name" required />
-                                <InputError class="mt-2" :message="form.errors.agency_name" />
-                            </div>
-
-                            <div>
-                                <InputLabel for="license_number" value="License Number" />
-                                <TextInput id="license_number" type="text" class="mt-1 block w-full" v-model="form.license_number" />
-                                <InputError class="mt-2" :message="form.errors.license_number" />
-                            </div>
-                        </div>
-
-                        <div>
-                            <InputLabel for="business_address" value="Business Address *" />
-                            <TextInput id="business_address" type="text" class="mt-1 block w-full" v-model="form.business_address" required />
-                            <InputError class="mt-2" :message="form.errors.business_address" />
-                        </div>
-
-                        <div class="grid grid-cols-3 gap-2">
-                            <div>
-                                <InputLabel for="city" value="City *" />
-                                <TextInput id="city" type="text" class="mt-1 block w-full" v-model="form.city" required />
-                            </div>
-                            <div>
-                                <InputLabel for="state" value="State *" />
-                                <TextInput id="state" type="text" class="mt-1 block w-full" v-model="form.state" required />
-                            </div>
-                            <div>
-                                <InputLabel for="country" value="Country *" />
-                                <TextInput id="country" type="text" class="mt-1 block w-full" v-model="form.country" required />
-                            </div>
-                        </div>
-
-                        <div class="pt-4">
-                            <PrimaryButton :disabled="form.processing">
-                                Re-Submit Application for Review
-                            </PrimaryButton>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Status 3: Rejected -->
-                <div v-else-if="props.agentProfile?.agent_status === 'rejected'" class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6 border-l-4 border-red-500">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800">
-                        Application Rejected
-                    </span>
-                    <h3 class="text-xl font-bold text-gray-900 mt-2">Affiliate Application Declined</h3>
-                    <p class="text-sm text-gray-600 mt-1">
-                        Reviewed on {{ props.agentProfile?.reviewed_at }}.
-                    </p>
-
-                    <div v-if="props.agentProfile?.admin_feedback" class="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
-                        <strong>Reason:</strong> {{ props.agentProfile?.admin_feedback }}
-                    </div>
-                </div>
-
-                <!-- Status 4: Approved -->
-                <div v-else class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6 border-l-4 border-emerald-500">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                        Active Verified Agent
-                    </span>
-                    <h3 class="text-xl font-bold text-gray-900 mt-2">Congratulations! Your Agent Account is Approved</h3>
-                    <p class="text-sm text-gray-600 mt-1">
-                        You can now market estates, generate customized referral links, and earn 3-generation affiliate commissions.
-                    </p>
                 </div>
             </div>
         </div>

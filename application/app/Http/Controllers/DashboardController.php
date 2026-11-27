@@ -7,6 +7,7 @@ use App\Domains\Agent\Models\AgentProfile;
 use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Commission\Enums\CommissionStatus;
 use App\Domains\Commission\Models\Commission;
+use App\Domains\Financial\Models\CommissionConfiguration;
 use App\Domains\Financial\Models\Currency;
 use App\Domains\Financial\Models\LedgerAccount;
 use App\Domains\Payment\Models\Payment;
@@ -19,6 +20,7 @@ use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
 use App\Domains\Property\Enums\InspectionStatus;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Models\Property;
+use App\Domains\Property\Models\PropertyEnquiry;
 use App\Domains\Property\Models\PropertyInspection;
 use App\Domains\Referral\Models\ReferralRelationship;
 use App\Domains\RentalYield\Enums\RentalSettlementStatus;
@@ -201,6 +203,19 @@ class DashboardController extends Controller
         $gen2Count = ReferralRelationship::where('ancestor_id', $user->id)->where('depth', 2)->count();
         $gen3Count = ReferralRelationship::where('ancestor_id', $user->id)->where('depth', 3)->count();
 
+        // 1. Dynamic Commission Configuration (Source of Truth - Zero Hardcoding)
+        $activeConfig = CommissionConfiguration::getActive();
+        $commissionConfig = $activeConfig ? [
+            'generation_1_percent'   => (float) $activeConfig->generation_1_percent,
+            'generation_2_percent'   => (float) $activeConfig->generation_2_percent,
+            'generation_3_percent'   => (float) $activeConfig->generation_3_percent,
+            'max_total_pool_percent' => (float) $activeConfig->max_total_pool_percent,
+            'holding_period_days'    => (int) $activeConfig->holding_period_days,
+            'version'                => (int) $activeConfig->version,
+            'name'                   => $activeConfig->name,
+        ] : null;
+
+        // 2. Multi-Currency Earnings & Ledger Balances
         $currencies = Currency::where('is_enabled', true)->get();
         $earningsSummary = $currencies->map(function ($curr) use ($user) {
             $account = LedgerAccount::whereIn('account_number', [
@@ -213,18 +228,33 @@ class DashboardController extends Controller
                 ->where('status', CommissionStatus::PENDING_HOLD)
                 ->sum('commission_amount');
 
+            $totalEarned = (float) Commission::where('beneficiary_id', $user->id)
+                ->where('currency', $curr->code)
+                ->where('status', CommissionStatus::CREDITED_TO_LEDGER)
+                ->sum('commission_amount');
+
             return [
                 'currency'     => $curr->code,
                 'symbol'       => $curr->symbol,
                 'withdrawable' => $account ? $account->getBalance() : 0.00,
                 'pending_hold' => $pendingAmount,
+                'total_earned' => $totalEarned,
             ];
         });
 
+        // 3. Recent Commission Pipeline
         $recentCommissions = Commission::with(['investment.property', 'investor'])
             ->where('beneficiary_id', $user->id)
             ->latest()
             ->take(6)
+            ->get();
+
+        // 4. Assigned Client Leads (Strict Tenant Isolation)
+        $assignedLeadsCount = PropertyEnquiry::where('assigned_agent_id', $user->id)->count();
+        $recentLeads = PropertyEnquiry::with('property')
+            ->where('assigned_agent_id', $user->id)
+            ->latest()
+            ->take(5)
             ->get();
 
         return Inertia::render('Agent/Dashboard', [
@@ -234,10 +264,13 @@ class DashboardController extends Controller
                 'gen3'  => $gen3Count,
                 'total' => $gen1Count + $gen2Count + $gen3Count,
             ],
-            'earningsSummary'   => $earningsSummary,
-            'recentCommissions' => $recentCommissions,
-            'agentProfile'      => $user->agentProfile,
-            'referralCode'      => $user->referral_code,
+            'earningsSummary'    => $earningsSummary,
+            'recentCommissions'  => $recentCommissions,
+            'agentProfile'       => $user->agentProfile,
+            'referralCode'       => $user->referral_code,
+            'commissionConfig'   => $commissionConfig,
+            'assignedLeadsCount' => $assignedLeadsCount,
+            'recentLeads'        => $recentLeads,
         ]);
     }
 }
