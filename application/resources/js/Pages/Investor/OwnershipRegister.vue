@@ -28,6 +28,10 @@ const confirmedRecords = computed(() => {
     return props.records.filter(r => r.status === 'legally_confirmed');
 });
 
+const pendingDocRecords = computed(() => {
+    return props.records.filter(r => ['proposed', 'pending_documentation'].includes(r.status));
+});
+
 const totalUnitsOwned = computed(() => {
     return props.records.reduce((sum, r) => sum + Number(r.units_count || 0), 0);
 });
@@ -36,12 +40,21 @@ const totalAcquisitionValue = computed(() => {
     return props.records.reduce((sum, r) => sum + Number(r.acquisition_value || 0), 0);
 });
 
+// Dynamic property legal-clearance evaluation based on actual property records
+const allPropertiesCleared = computed(() => {
+    return props.records.length > 0 && props.records.every(r => r.property?.legal_clearance_status === 'cleared_for_fractional_sale');
+});
+
+const hasPendingPropertyClearance = computed(() => {
+    return props.records.some(r => r.property?.legal_clearance_status && r.property.legal_clearance_status !== 'cleared_for_fractional_sale');
+});
+
 const tableColumns = [
     { label: 'Certificate #', align: 'left' },
-    { label: 'Property Asset', align: 'left' },
+    { label: 'Property Asset & Title Clearance', align: 'left' },
     { label: 'Legal Share', align: 'center' },
     { label: 'Acquisition Value', align: 'right' },
-    { label: 'Legal Status', align: 'center' },
+    { label: 'Record Status', align: 'center' },
     { label: 'Instrument Type', align: 'left' },
     { label: 'Vault Documents', align: 'right' },
 ];
@@ -56,7 +69,7 @@ const tableColumns = [
                 <div>
                     <h1 class="text-2xl font-black text-slate-900 tracking-tight">Legal Ownership Register</h1>
                     <p class="text-xs text-slate-500 mt-1">
-                        Directly registered, legally enforceable fractional property titles and certified deeds.
+                        Track your recorded fractional property interests, legal instruments, and documentation clearance status.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
@@ -78,7 +91,7 @@ const tableColumns = [
 
         <div class="py-8">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-                <!-- Statutory Title & Documentation Notice Banner -->
+                <!-- Ownership Documentation Status Notice Banner -->
                 <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B192C] to-[#1E3E62] p-6 text-white shadow-md border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div class="flex items-start gap-4">
                         <div class="h-10 w-10 rounded-xl bg-blue-500/20 text-blue-300 border border-blue-500/30 flex items-center justify-center shrink-0 text-xl font-bold">
@@ -86,19 +99,33 @@ const tableColumns = [
                         </div>
                         <div class="space-y-1">
                             <h3 class="text-sm font-bold text-white tracking-wide">
-                                Statutory Title Perfection & Regulatory Notice
+                                Ownership Documentation & Legal Clearance Notice
                             </h3>
                             <p class="text-xs text-slate-300 max-w-3xl leading-relaxed">
-                                All property ownership records in this register represent legally confirmed fractional interests. Proprietary title is enforceable through executed legal instruments (Deeds of Assignment, SPV Subleases, or Master Trust Deeds) securely archived in your Document Vault.
+                                Your ownership register displays your recorded property interests and their current documentation status. An allocation becomes legally confirmed only after the required ownership documentation and legal formalities have been completed.
                             </p>
                         </div>
                     </div>
-                    <div class="shrink-0 flex items-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+
+                    <!-- Dynamic Property Legal Clearance Badge (rendered only when supported by actual property clearance status) -->
+                    <div v-if="records.length > 0" class="shrink-0 flex items-center gap-2">
+                        <span
+                            v-if="allPropertiesCleared"
+                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                        >
                             <svg class="h-3 w-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                             </svg>
-                            Encumbrance Cleared
+                            Asset Due Diligence Cleared
+                        </span>
+                        <span
+                            v-else-if="hasPendingPropertyClearance"
+                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                        >
+                            <svg class="h-3 w-3 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Asset Clearance In Review
                         </span>
                     </div>
                 </div>
@@ -106,40 +133,39 @@ const tableColumns = [
                 <!-- KPI Metric Grid -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                     <KpiStat
-                        label="Registered Certificates"
+                        label="Allocated Certificates"
                         :value="totalCertificates"
-                        subtext="Official Title Deeds"
+                        subtext="Ownership Records"
                         :subtextValue="`${confirmedRecords.length} Confirmed`"
                         icon="📜"
                         variant="default"
                     />
 
                     <KpiStat
-                        label="Total Units Owned"
-                        :value="totalUnitsOwned"
-                        subtext="Fractional Units"
-                        subtextValue="Syndicated Share"
-                        icon="🏢"
-                        variant="blue"
-                    />
-
-                    <KpiStat
-                        label="Total Acquisition Cost"
-                        :value="totalAcquisitionValue"
-                        currency="₦"
-                        subtext="Perfected Assets"
-                        subtextValue="Recorded Value"
-                        icon="💼"
+                        label="Legally Confirmed"
+                        :value="confirmedRecords.length"
+                        subtext="Documentation Completed"
+                        subtextValue="Active Title"
+                        icon="✓"
                         variant="emerald"
                     />
 
                     <KpiStat
-                        label="Legal Enforceability"
-                        value="100%"
-                        subtext="Executed Instruments"
-                        subtextValue="Court-Enforceable"
-                        icon="⚖️"
+                        label="Pending Documentation"
+                        :value="pendingDocRecords.length"
+                        subtext="Deed Drafting / Stamping"
+                        subtextValue="In Progress"
+                        icon="⏳"
                         variant="amber"
+                    />
+
+                    <KpiStat
+                        label="Total Units Owned"
+                        :value="totalUnitsOwned"
+                        subtext="Fractional Units"
+                        subtextValue="Recorded Interest"
+                        icon="🏢"
+                        variant="blue"
                     />
                 </div>
 
@@ -149,7 +175,7 @@ const tableColumns = [
                         <div>
                             <h3 class="font-bold text-base text-slate-900">Registered Ownership Certificates & Instruments</h3>
                             <p class="text-xs text-slate-500 mt-0.5">
-                                Official registry of your certificate numbers, fractional allocations, and executing instruments
+                                Official registry of your certificate allocations, underlying property legal status, and executing instruments
                             </p>
                         </div>
                     </template>
@@ -157,8 +183,8 @@ const tableColumns = [
                     <DataTable
                         :columns="tableColumns"
                         :itemsCount="records.length"
-                        emptyTitle="No legal ownership certificates registered yet"
-                        emptyMessage="Once your fractional property investments are completed and cleared, your legal ownership certificates will appear here."
+                        emptyTitle="No ownership records registered yet"
+                        emptyMessage="Once fractional property investments are completed, your recorded allocations and documentation progress will appear here."
                         emptyIcon="📜"
                     >
                         <tr
@@ -175,14 +201,28 @@ const tableColumns = [
                                 </div>
                             </td>
 
-                            <!-- Property -->
+                            <!-- Property Asset & Legal Clearance Status -->
                             <td class="px-6 py-4">
                                 <div class="font-bold text-slate-900 text-xs">
-                                    {{ rec.property?.title }}
+                                    {{ rec.property?.title || 'Property Asset' }}
                                 </div>
-                                <span class="block text-slate-400 text-[11px] mt-0.5">
-                                    {{ rec.property?.location_city }}, {{ rec.property?.location_country }}
-                                </span>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <span class="text-slate-400 text-[11px]">
+                                        {{ rec.property?.location_city }}, {{ rec.property?.location_country }}
+                                    </span>
+                                    <span
+                                        v-if="rec.property?.legal_clearance_status === 'cleared_for_fractional_sale'"
+                                        class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60"
+                                    >
+                                        ✓ Asset Cleared
+                                    </span>
+                                    <span
+                                        v-else-if="rec.property?.legal_clearance_status"
+                                        class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60"
+                                    >
+                                        Due Diligence Pending
+                                    </span>
+                                </div>
                             </td>
 
                             <!-- Legal Share -->
@@ -200,7 +240,7 @@ const tableColumns = [
                                 {{ formatMoney(rec.acquisition_value, rec.property?.currency) }}
                             </td>
 
-                            <!-- Legal Status -->
+                            <!-- Record Status (Distinguishing proposed, pending_documentation, legally_confirmed, transferred, terminated) -->
                             <td class="px-6 py-4 text-center">
                                 <StatusBadge :status="rec.status" size="sm" />
                             </td>
@@ -208,7 +248,7 @@ const tableColumns = [
                             <!-- Legal Instrument Type -->
                             <td class="px-6 py-4 text-slate-700 text-xs">
                                 <span class="inline-flex items-center gap-1 font-medium">
-                                    {{ rec.legal_instrument_type || 'Deed of Assignment' }}
+                                    {{ rec.legal_instrument_type || 'Deed of Sublease' }}
                                 </span>
                             </td>
 
@@ -239,9 +279,9 @@ const tableColumns = [
                                 <div class="h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-xl">
                                     📜
                                 </div>
-                                <h4 class="text-sm font-bold text-slate-800">No legal ownership certificates registered yet</h4>
+                                <h4 class="text-sm font-bold text-slate-800">No legal ownership records registered yet</h4>
                                 <p class="text-xs text-slate-500 max-w-sm mx-auto">
-                                    Allotted properties undergo legal verification and title documentation before official certificates are registered in this vault.
+                                    When you acquire fractional units, your allocations will be registered here and progress toward legal confirmation as title documents are perfected.
                                 </p>
                                 <Link
                                     :href="route('properties.index')"

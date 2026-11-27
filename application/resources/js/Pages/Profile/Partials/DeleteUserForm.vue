@@ -41,21 +41,21 @@ const closeModal = () => {
 <template>
     <section class="space-y-4">
         <p class="text-xs text-slate-500 leading-relaxed">
-            Once your account is deleted, all associated profile data will be permanently purged in accordance with our data retention policy. Legally executed property deed records held by the registry will remain archived as required by statutory law.
+            Closing your account deactivates your credentials and revokes portal access. In accordance with financial and legal regulatory requirements, your double-entry ledger records, transaction history, dividend statements, and executed property ownership records will remain archived in an inactive state and will not be destroyed.
         </p>
 
         <DangerButton @click="confirmUserDeletion" class="rounded-xl px-4 py-2.5 text-xs font-bold">
-            Delete Account
+            Deactivate & Close Account
         </DangerButton>
 
         <Modal :show="confirmingUserDeletion" @close="closeModal">
             <div class="p-6 space-y-4">
                 <div class="space-y-1">
                     <h2 class="text-base font-bold text-slate-900">
-                        Are you sure you want to delete your account?
+                        Confirm Account Deactivation & Closure
                     </h2>
                     <p class="text-xs text-slate-500 leading-relaxed">
-                        Please enter your account password to confirm permanent account deletion.
+                        Please enter your account password to confirm account closure. Your authentication access will be disabled, while historical financial and legal deed records will be retained pursuant to statutory compliance requirements.
                     </p>
                 </div>
 
@@ -86,7 +86,7 @@ const closeModal = () => {
                         :disabled="form.processing"
                         @click="deleteUser"
                     >
-                        Permanently Delete Account
+                        Deactivate & Close Account
                     </DangerButton>
                 </div>
             </div>
