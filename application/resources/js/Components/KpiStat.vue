@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
 
 const props = defineProps({
     label: {
@@ -38,6 +39,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+});
+
+const isExternal = computed(() => {
+    return /^https?:\/\//i.test(props.actionHref || '');
 });
 
 const formattedValue = computed(() => {
@@ -97,13 +102,24 @@ const variantStyles = computed(() => {
         <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
             <span v-if="subtext" class="text-slate-500">{{ subtext }}</span>
             <span v-if="subtextValue" class="font-mono font-bold text-slate-700">{{ subtextValue }}</span>
-            <a
-                v-if="actionLabel && actionHref"
-                :href="actionHref"
-                class="font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 ml-auto"
-            >
-                {{ actionLabel }} &rarr;
-            </a>
+            <template v-if="actionLabel && actionHref">
+                <a
+                    v-if="isExternal"
+                    :href="actionHref"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 ml-auto"
+                >
+                    {{ actionLabel }} &rarr;
+                </a>
+                <Link
+                    v-else
+                    :href="actionHref"
+                    class="font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 ml-auto"
+                >
+                    {{ actionLabel }} &rarr;
+                </Link>
+            </template>
             <slot name="footer" />
         </div>
     </div>

@@ -4,7 +4,7 @@ import { computed } from 'vue';
 const props = defineProps({
     status: {
         type: String,
-        required: true,
+        default: '',
     },
     label: {
         type: String,
@@ -20,49 +20,91 @@ const props = defineProps({
     },
 });
 
-const normalizedStatus = computed(() => (props.status || '').toLowerCase().replace(/[\s-]/g, '_'));
+const normalizedStatus = computed(() => (props.status ? String(props.status).toLowerCase().replace(/[\s-]/g, '_') : ''));
 
 const displayLabel = computed(() => {
     if (props.label) return props.label;
-    return (props.status || '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    if (!props.status) return 'Unknown';
+    return String(props.status).replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 });
 
 const styleConfig = computed(() => {
     const s = normalizedStatus.value;
 
-    // Success / Cleared / Confirmed
-    if (['active', 'cleared_for_fractional_sale', 'legally_confirmed', 'confirmed', 'verified', 'distributed', 'completed', 'approved', 'credited'].includes(s)) {
+    // Success / Cleared / Confirmed / Approved / Credited
+    if ([
+        'active',
+        'cleared_for_fractional_sale',
+        'legally_confirmed',
+        'confirmed',
+        'verified',
+        'distributed',
+        'completed',
+        'approved',
+        'credited',
+        'credited_to_ledger',
+        'compliance_approved',
+    ].includes(s)) {
         return {
             bg: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
             dot: 'bg-emerald-500',
         };
     }
 
-    // Warning / Pending / Staged
-    if (['pending', 'pending_payment', 'pending_review', 'pending_verification', 'pending_documentation', 'escrow_held', 'staged', 'calculated', 'correction_required', 'pending_due_diligence'].includes(s)) {
+    // Warning / Pending / Calculated / Correction
+    if ([
+        'pending',
+        'pending_payment',
+        'pending_review',
+        'pending_verification',
+        'pending_documentation',
+        'escrow_held',
+        'calculated',
+        'correction_required',
+        'pending_due_diligence',
+        'pending_hold',
+    ].includes(s)) {
         return {
             bg: 'bg-amber-50 text-amber-700 border-amber-200/80',
             dot: 'bg-amber-500',
         };
     }
 
-    // Info / Blue
-    if (['proposed', 'allotted', 'whole', 'fractional', 'title_verified', 'scheduled'].includes(s)) {
+    // Info / Blue / Processing / Attended
+    if ([
+        'proposed',
+        'allotted',
+        'whole',
+        'fractional',
+        'title_verified',
+        'processing',
+        'initiated',
+        'attended',
+    ].includes(s)) {
         return {
             bg: 'bg-blue-50 text-blue-700 border-blue-200/80',
             dot: 'bg-blue-500',
         };
     }
 
-    // Danger / Rejected / Restrict
-    if (['rejected', 'restricted_legal_hold', 'terminated', 'failed', 'cancelled'].includes(s)) {
+    // Danger / Rejected / Restrict / Failed / Clawback
+    if ([
+        'rejected',
+        'restricted_legal_hold',
+        'terminated',
+        'failed',
+        'cancelled',
+        'forfeited',
+        'clawback',
+        'suspended',
+    ].includes(s)) {
         return {
             bg: 'bg-rose-50 text-rose-700 border-rose-200/80',
             dot: 'bg-rose-500',
         };
     }
 
-    // Neutral / Slate
+    // Neutral / Slate (e.g. draft, unsubmitted, coming_soon, transferred, refunded, exited, archived, unknown)
     return {
         bg: 'bg-slate-100 text-slate-700 border-slate-200',
         dot: 'bg-slate-400',

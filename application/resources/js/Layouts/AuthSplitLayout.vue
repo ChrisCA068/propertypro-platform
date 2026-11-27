@@ -46,7 +46,7 @@ defineProps({
                 </h1>
 
                 <p class="text-sm text-slate-400 leading-relaxed max-w-lg">
-                    PropertyPro connects accredited individuals and syndication partners with institutional-grade Nigerian real estate. Every fractional allocation is secured by statutory legal title deeds and immutable double-entry ledgers.
+                    PropertyPro connects investors and property partners with Nigerian real estate opportunities. Ownership interests are supported by the applicable legal documentation and ownership structure.
                 </p>
 
                 <!-- Pillars of Security -->
@@ -115,7 +115,7 @@ defineProps({
             <!-- Bottom Security Footer -->
             <div class="mt-8 pt-6 border-t border-slate-100 text-center text-[11px] text-slate-400 space-y-1">
                 <div class="flex items-center justify-center gap-2">
-                    <span>🔒 256-bit TLS Bank-Grade Encryption</span>
+                    <span>🔒 Protected access to your PropertyPro account.</span>
                     <span>•</span>
                     <span>Multi-Currency Infrastructure</span>
                 </div>

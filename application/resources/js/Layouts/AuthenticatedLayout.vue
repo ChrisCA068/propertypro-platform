@@ -50,7 +50,7 @@ const roleBadge = computed(() => {
             <!-- Left Sidebar -->
             <aside
                 :class="[
-                    sidebarCollapsed ? 'lg:w-20' : 'lg:w-64',
+                    sidebarCollapsed ? 'w-64 lg:w-20' : 'w-64',
                     mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
                     'fixed inset-y-0 left-0 z-50 flex flex-col bg-slate-900 border-r border-slate-800/80 transition-all duration-300 ease-in-out lg:static shrink-0 select-none'
                 ]"
