@@ -333,3 +333,140 @@ test('unapproved agent is blocked from withdrawal desk by financial access gate'
     $response->assertStatus(403);
 });
 
+test('approved agent can access generic /dashboard route and is served Agent/Dashboard', function () {
+    $agent = createApprovedAgent();
+
+    $response = $this->actingAs($agent)->get(route('dashboard'));
+
+    $response->assertStatus(200);
+    $response->assertInertia(fn (Assert $page) => $page
+        ->component('Agent/Dashboard')
+        ->has('commissionConfig')
+        ->where('commissionConfig.holding_period_days', 30)
+    );
+});
+
+test('pending-review agent visiting /dashboard cannot access Agent Partner Console and is redirected to onboarding', function () {
+    $agent = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+    $agent->assignRole('agent');
+
+    AgentProfile::create([
+        'user_id'          => $agent->id,
+        'agency_name'      => 'Pending Realties Ltd',
+        'business_address' => '12 Marina',
+        'city'             => 'Lagos',
+        'state'            => 'Lagos',
+        'country'          => 'Nigeria',
+        'agent_status'     => AgentStatus::PENDING_REVIEW,
+        'submitted_at'     => now(),
+    ]);
+
+    $response = $this->actingAs($agent)->get(route('dashboard'));
+
+    $response->assertRedirect(route('agent.onboarding'));
+});
+
+test('correction-required agent visiting /dashboard is redirected to onboarding', function () {
+    $agent = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+    $agent->assignRole('agent');
+
+    AgentProfile::create([
+        'user_id'          => $agent->id,
+        'agency_name'      => 'Correction Agency',
+        'business_address' => '14 Adeola Odeku',
+        'city'             => 'Lagos',
+        'state'            => 'Lagos',
+        'country'          => 'Nigeria',
+        'agent_status'     => AgentStatus::CORRECTION_REQUIRED,
+        'admin_feedback'   => 'Please provide valid license details.',
+        'submitted_at'     => now(),
+    ]);
+
+    $response = $this->actingAs($agent)->get(route('dashboard'));
+
+    $response->assertRedirect(route('agent.onboarding'));
+});
+
+test('rejected agent visiting /dashboard is redirected to onboarding', function () {
+    $agent = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+    $agent->assignRole('agent');
+
+    AgentProfile::create([
+        'user_id'          => $agent->id,
+        'agency_name'      => 'Declined Agency',
+        'business_address' => '18 Broad Street',
+        'city'             => 'Lagos',
+        'state'            => 'Lagos',
+        'country'          => 'Nigeria',
+        'agent_status'     => AgentStatus::REJECTED,
+        'admin_feedback'   => 'Regulatory due diligence failure.',
+        'submitted_at'     => now(),
+    ]);
+
+    $response = $this->actingAs($agent)->get(route('dashboard'));
+
+    $response->assertRedirect(route('agent.onboarding'));
+});
+
+test('agent without an AgentProfile visiting /dashboard cannot bypass accreditation and is redirected to onboarding', function () {
+    $agent = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+    $agent->assignRole('agent');
+    // Deliberately no AgentProfile record
+
+    $response = $this->actingAs($agent)->get(route('dashboard'));
+
+    $response->assertRedirect(route('agent.onboarding'));
+});
+
+test('existing investor and administrator dashboard routing remains unaffected on /dashboard', function () {
+    // 1. Investor routing
+    $investor = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+    $investor->assignRole('investor');
+
+    $investorResponse = $this->actingAs($investor)->get(route('dashboard'));
+    $investorResponse->assertStatus(200);
+    $investorResponse->assertInertia(fn (Assert $page) => $page->component('Investor/Dashboard'));
+
+    // 2. Super Admin routing
+    $admin = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+    $admin->assignRole('super_admin');
+
+    $adminResponse = $this->actingAs($admin)->get(route('dashboard'));
+    $adminResponse->assertStatus(200);
+    $adminResponse->assertInertia(fn (Assert $page) => $page->component('Admin/Dashboard'));
+});
+
+test('missing commission configuration produces null commissionConfig without fabricated holding days', function () {
+    $agent = createApprovedAgent();
+
+    // Deactivate all active commission configurations
+    CommissionConfiguration::where('is_active', true)->update(['is_active' => false]);
+
+    $response = $this->actingAs($agent)->get(route('agent.dashboard'));
+
+    $response->assertStatus(200);
+    $response->assertInertia(fn (Assert $page) => $page
+        ->component('Agent/Dashboard')
+        ->where('commissionConfig', null)
+    );
+});
+
+

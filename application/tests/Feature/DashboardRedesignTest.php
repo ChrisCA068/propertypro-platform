@@ -1,5 +1,7 @@
 <?php
 
+use App\Domains\Agent\Enums\AgentStatus;
+use App\Domains\Agent\Models\AgentProfile;
 use App\Domains\Auth\Enums\AccountStatus;
 use App\Domains\KYC\Enums\KycStatus;
 use App\Domains\KYC\Models\KycProfile;
@@ -109,6 +111,18 @@ test('agent accessing dashboard receives partner console with network genealogy 
         'email_verified_at' => now(),
     ]);
     $agent->assignRole('agent');
+
+    AgentProfile::create([
+        'user_id'          => $agent->id,
+        'agency_name'      => 'Apex Capital',
+        'business_address' => '10 Marina Blvd',
+        'city'             => 'Lagos',
+        'state'            => 'Lagos',
+        'country'          => 'Nigeria',
+        'agent_status'     => AgentStatus::APPROVED,
+        'submitted_at'     => now(),
+        'reviewed_at'      => now(),
+    ]);
 
     $response = $this->actingAs($agent)->get(route('dashboard'));
     $response->assertStatus(200);

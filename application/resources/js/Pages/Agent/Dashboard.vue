@@ -108,7 +108,11 @@ const gen3RateText = computed(() => {
 });
 
 const holdingDays = computed(() => {
-    return props.commissionConfig?.holding_period_days || 30;
+    return props.commissionConfig?.holding_period_days ? Number(props.commissionConfig.holding_period_days) : null;
+});
+
+const holdingPeriodLabel = computed(() => {
+    return holdingDays.value ? `In ${holdingDays.value}-Day Hold` : 'In Compliance Hold';
 });
 
 const commissionColumns = [
@@ -205,7 +209,12 @@ const leadColumns = [
                                     <span class="font-bold text-blue-400">{{ gen1RateText }}</span> on Generation 1 direct buyers,
                                     <span class="font-bold text-blue-400">{{ gen2RateText }}</span> on Generation 2 sub-affiliates, and
                                     <span class="font-bold text-blue-400">{{ gen3RateText }}</span> on Generation 3 extended network syndications.
-                                    Commissions mature after a {{ holdingDays }}-day compliance holding period.
+                                    <template v-if="holdingDays">
+                                        Commissions mature after a {{ holdingDays }}-day compliance holding period.
+                                    </template>
+                                    <template v-else>
+                                        Commissions mature following standard compliance holding terms.
+                                    </template>
                                 </template>
                                 <template v-else>
                                     Share your link with prospective property investors to earn dynamic multi-tier commissions across 3 generations of investor syndication.
@@ -333,7 +342,7 @@ const leadColumns = [
 
                                 <div class="space-y-2 pt-3 border-t border-slate-100 text-xs">
                                     <div class="flex items-center justify-between">
-                                        <span class="text-slate-500">In {{ holdingDays }}-Day Hold</span>
+                                        <span class="text-slate-500">{{ holdingPeriodLabel }}</span>
                                         <span class="font-bold text-amber-600 font-mono">{{ formatPrice(curr.pending_hold, curr.currency) }}</span>
                                     </div>
                                     <div class="flex items-center justify-between">

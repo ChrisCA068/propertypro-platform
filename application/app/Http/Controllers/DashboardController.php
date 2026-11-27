@@ -27,6 +27,7 @@ use App\Domains\RentalYield\Enums\RentalSettlementStatus;
 use App\Domains\RentalYield\Models\PropertyRentalDistribution;
 use App\Domains\RentalYield\Models\PropertyRentalSettlement;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,7 +37,7 @@ class DashboardController extends Controller
     /**
      * Route authenticated user to their role-tailored dashboard.
      */
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $user = $request->user();
 
@@ -47,6 +48,10 @@ class DashboardController extends Controller
 
         // 2. Real Estate Agent
         if ($user->hasRole('agent')) {
+            if ($user->agentProfile?->agent_status !== AgentStatus::APPROVED) {
+                return redirect()->route('agent.onboarding');
+            }
+
             return $this->agentDashboard($user);
         }
 
