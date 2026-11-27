@@ -49,7 +49,7 @@ Route::get('/', function () {
             'totalProperties'         => Property::where('status', PropertyStatus::ACTIVE)->count(),
             'totalInvestors'          => User::role('investor')->count(),
             'totalDividendsDisbursed' => (float) PropertyRentalDistribution::where('status', 'distributed')->sum('net_distributable_dividends'),
-            'totalAum'                => (float) Property::sum('price_total'),
+            'totalAum'                => (float) Property::where('status', PropertyStatus::ACTIVE)->sum('price_total'),
         ],
     ]);
 })->name('welcome');

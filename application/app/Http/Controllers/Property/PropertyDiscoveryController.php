@@ -40,7 +40,7 @@ class PropertyDiscoveryController extends Controller
      */
     public function show(Request $request, Property $property): Response
     {
-        $property->load(['media', 'creator']);
+        $property->load('media');
 
         return Inertia::render('Properties/Show', [
             'property' => $property,

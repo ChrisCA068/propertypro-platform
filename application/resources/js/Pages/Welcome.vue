@@ -156,7 +156,7 @@ const faqs = [
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center divide-y md:divide-y-0 md:divide-x divide-slate-100">
                     <div class="space-y-1">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Portfolio Value</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Active Portfolio Valuation</span>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
                             {{ formatPrice(platformStats?.totalAum || 0) }}
                         </div>

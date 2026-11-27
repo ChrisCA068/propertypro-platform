@@ -168,3 +168,95 @@ test('prospect enquiry does not attribute to investor referral code', function (
     // Investors do NOT receive enquiry lead assignment
     expect($enquiry->assigned_agent_id)->toBeNull();
 });
+
+test('public property details does not expose administrator creator data', function () {
+    $admin = User::factory()->create([
+        'email' => 'admin_secret@propertypro.test',
+        'phone' => '+2348011223344',
+    ]);
+    $admin->assignRole('super_admin');
+
+    $property = Property::create([
+        'uuid'                  => (string) Str::uuid(),
+        'title'                 => 'Public Test Villa',
+        'slug'                  => 'public-test-villa',
+        'property_type'         => PropertyType::RESIDENTIAL,
+        'investment_model'      => InvestmentModel::FRACTIONAL,
+        'status'                => PropertyStatus::ACTIVE,
+        'currency'              => 'NGN',
+        'price_total'           => 120000000.00,
+        'price_per_unit'        => 600000.00,
+        'min_investment_amount' => 600000.00,
+        'location_address'      => '12 Marina Road',
+        'location_city'         => 'Lagos',
+        'location_state'        => 'Lagos State',
+        'location_country'      => 'Nigeria',
+        'description'           => 'Prime residential asset.',
+        'created_by_id'         => $admin->id,
+        'published_at'          => now(),
+    ]);
+
+    $response = $this->get(route('properties.show', $property->slug));
+    $response->assertOk();
+
+    // Verify Inertia property prop does NOT include creator relation
+    $response->assertInertia(fn ($page) => $page
+        ->component('Properties/Show')
+        ->has('property')
+        ->missing('property.creator')
+    );
+});
+
+test('homepage total aum metric only includes active properties', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+
+    // Active property: 100,000,000
+    Property::create([
+        'uuid'                  => (string) Str::uuid(),
+        'title'                 => 'Active Estate',
+        'slug'                  => 'active-estate',
+        'property_type'         => PropertyType::RESIDENTIAL,
+        'investment_model'      => InvestmentModel::FRACTIONAL,
+        'status'                => PropertyStatus::ACTIVE,
+        'currency'              => 'NGN',
+        'price_total'           => 100000000.00,
+        'price_per_unit'        => 500000.00,
+        'min_investment_amount' => 500000.00,
+        'location_address'      => '1 Lekki Phase 1',
+        'location_city'         => 'Lagos',
+        'location_state'        => 'Lagos',
+        'location_country'      => 'Nigeria',
+        'description'           => 'Active estate.',
+        'created_by_id'         => $admin->id,
+        'published_at'          => now(),
+    ]);
+
+    // Draft property: 250,000,000 (must NOT be counted in totalAum)
+    Property::create([
+        'uuid'                  => (string) Str::uuid(),
+        'title'                 => 'Draft Estate',
+        'slug'                  => 'draft-estate',
+        'property_type'         => PropertyType::COMMERCIAL,
+        'investment_model'      => InvestmentModel::WHOLE,
+        'status'                => PropertyStatus::DRAFT,
+        'currency'              => 'NGN',
+        'price_total'           => 250000000.00,
+        'min_investment_amount' => 250000000.00,
+        'location_address'      => '2 Eko Atlantic',
+        'location_city'         => 'Lagos',
+        'location_state'        => 'Lagos',
+        'location_country'      => 'Nigeria',
+        'description'           => 'Draft estate.',
+        'created_by_id'         => $admin->id,
+    ]);
+
+    $response = $this->get(route('welcome'));
+    $response->assertOk();
+
+    $response->assertInertia(fn ($page) => $page
+        ->component('Welcome')
+        ->where('platformStats.totalAum', 100000000)
+        ->where('platformStats.totalProperties', 1)
+    );
+});
