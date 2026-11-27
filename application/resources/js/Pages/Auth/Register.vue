@@ -31,129 +31,144 @@ const submit = () => {
 </script>
 
 <template>
-    <GuestLayout>
-        <Head title="Investor Registration — PropertyPro" />
+    <GuestLayout
+        title="Create Investor Account — PropertyPro"
+        heading="Create Investor Account"
+        subheading="Start your legally documented Nigerian real estate portfolio today."
+    >
+        <Head title="Create Investor Account — PropertyPro" />
 
-        <div class="mb-6 text-center">
-            <h2 class="text-2xl font-bold text-gray-900">Create Investor Account</h2>
-            <p class="text-sm text-gray-600 mt-1">Start your real estate investment portfolio today</p>
-        </div>
-
-        <form @submit.prevent="submit" class="space-y-4">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form @submit.prevent="submit" class="space-y-4 text-xs">
+            <!-- Full Name Fields -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <InputLabel for="first_name" value="First Name" />
+                    <InputLabel for="first_name" value="First Name *" />
                     <TextInput
                         id="first_name"
                         type="text"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.first_name"
                         required
                         autofocus
                         autocomplete="given-name"
+                        placeholder="e.g. Adeola"
                     />
-                    <InputError class="mt-2" :message="form.errors.first_name" />
+                    <InputError class="mt-1.5" :message="form.errors.first_name" />
                 </div>
 
                 <div>
-                    <InputLabel for="last_name" value="Last Name" />
+                    <InputLabel for="last_name" value="Last Name *" />
                     <TextInput
                         id="last_name"
                         type="text"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.last_name"
                         required
                         autocomplete="family-name"
+                        placeholder="e.g. Adeleke"
                     />
-                    <InputError class="mt-2" :message="form.errors.last_name" />
+                    <InputError class="mt-1.5" :message="form.errors.last_name" />
                 </div>
             </div>
 
+            <!-- Email Address -->
             <div>
-                <InputLabel for="email" value="Email Address" />
+                <InputLabel for="email" value="Email Address *" />
                 <TextInput
                     id="email"
                     type="email"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                     v-model="form.email"
                     required
                     autocomplete="username"
+                    placeholder="name@example.com"
                 />
-                <InputError class="mt-2" :message="form.errors.email" />
+                <InputError class="mt-1.5" :message="form.errors.email" />
             </div>
 
+            <!-- Phone Number -->
             <div>
                 <InputLabel for="phone" value="Phone Number (Optional)" />
                 <TextInput
                     id="phone"
                     type="tel"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                     v-model="form.phone"
-                    placeholder="+1 (555) 000-0000"
+                    placeholder="+234 800 000 0000"
                     autocomplete="tel"
                 />
-                <InputError class="mt-2" :message="form.errors.phone" />
+                <InputError class="mt-1.5" :message="form.errors.phone" />
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Passwords -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <InputLabel for="password" value="Password" />
+                    <InputLabel for="password" value="Password *" />
                     <TextInput
                         id="password"
                         type="password"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.password"
                         required
                         autocomplete="new-password"
+                        placeholder="••••••••"
                     />
-                    <InputError class="mt-2" :message="form.errors.password" />
+                    <InputError class="mt-1.5" :message="form.errors.password" />
                 </div>
 
                 <div>
-                    <InputLabel for="password_confirmation" value="Confirm Password" />
+                    <InputLabel for="password_confirmation" value="Confirm Password *" />
                     <TextInput
                         id="password_confirmation"
                         type="password"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.password_confirmation"
                         required
                         autocomplete="new-password"
+                        placeholder="••••••••"
                     />
-                    <InputError class="mt-2" :message="form.errors.password_confirmation" />
+                    <InputError class="mt-1.5" :message="form.errors.password_confirmation" />
                 </div>
             </div>
 
+            <!-- Referral Code -->
             <div>
                 <InputLabel for="ref" value="Referral Code (Optional)" />
                 <TextInput
                     id="ref"
                     type="text"
-                    class="mt-1 block w-full font-mono uppercase tracking-wider"
+                    class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500 font-mono uppercase tracking-wider"
                     v-model="form.ref"
-                    placeholder="e.g. K9W4MZ2P"
+                    placeholder="e.g. AGENT-9X2Y"
                 />
-                <InputError class="mt-2" :message="form.errors.ref" />
-                <p v-if="props.referralCode" class="text-xs text-emerald-600 mt-1 font-medium">
-                    ✓ Referral sponsor applied automatically
+                <InputError class="mt-1.5" :message="form.errors.ref" />
+                <p v-if="props.referralCode" class="text-[11px] text-emerald-600 mt-1 font-semibold flex items-center gap-1">
+                    <span>✓</span> Referral sponsor code attached
                 </p>
             </div>
 
+            <!-- Submit Action -->
             <div class="pt-2">
-                <PrimaryButton class="w-full justify-center py-3" :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                    Create Investor Account
+                <PrimaryButton
+                    class="w-full justify-center py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition"
+                    :class="{ 'opacity-50 cursor-not-allowed': form.processing }"
+                    :disabled="form.processing"
+                >
+                    {{ form.processing ? 'Creating Account...' : 'Open Investor Account &rarr;' }}
                 </PrimaryButton>
             </div>
 
-            <div class="border-t border-gray-200 pt-4 mt-6 text-center space-y-2">
-                <p class="text-sm text-gray-600">
+            <!-- Footer Links -->
+            <div class="border-t border-slate-100 pt-5 mt-6 text-center space-y-2">
+                <p class="text-xs text-slate-600">
                     Already have an account?
-                    <Link :href="route('login')" class="font-medium text-indigo-600 hover:text-indigo-500 underline">
+                    <Link :href="route('login')" class="font-bold text-blue-600 hover:text-blue-700 ml-1">
                         Sign in
                     </Link>
                 </p>
-                <p class="text-xs text-gray-500">
-                    Are you a real estate agent?
-                    <Link :href="route('register.agent')" class="font-medium text-emerald-600 hover:text-emerald-500 underline">
+                <p class="text-xs text-slate-500">
+                    Are you a licensed broker?
+                    <Link :href="route('register.agent')" class="font-bold text-emerald-600 hover:text-emerald-700 ml-1">
                         Register as an Affiliate Agent
                     </Link>
                 </p>

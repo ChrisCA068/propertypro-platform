@@ -1,13 +1,20 @@
 <script setup>
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 const props = defineProps({
     canLogin: Boolean,
     canRegister: Boolean,
-    featuredProperties: Array,
-    platformStats: Object,
+    featuredProperties: {
+        type: Array,
+        default: () => [],
+    },
+    platformStats: {
+        type: Object,
+        default: () => ({}),
+    },
 });
 
 const activeFaq = ref(null);
@@ -22,19 +29,19 @@ const formatPrice = (val, curr = 'NGN') => {
 const faqs = [
     {
         q: 'How does legal fractional ownership work on PropertyPro?',
-        a: 'Every fractional acquisition is legally recognized and documented. When you purchase units, you receive a Deed of Fractional Assignment or SPV shareholding certificate recorded in the platform ownership register. Your ownership percentage is legally binding, documented against the property title (C of O / Governor\'s Consent), and grants statutory rights to rental dividends and exit proceeds.',
+        a: 'Every fractional acquisition is legally recognized and documented. When you purchase units, ownership interests are supported by the applicable legal documentation and structure (such as a Deed of Fractional Assignment or SPV shareholding certificate recorded in the platform ownership register). Your allocation is legally documented and grants statutory rights to rental dividends and capital proceeds.',
     },
     {
         q: 'How and when are rental yields distributed?',
-        a: 'Rental yields are collected from prime corporate and residential tenants, Net Operating Income (NOI = Gross Revenue - Operating Expenses - Management Fees) is calculated, and statutory 10% Withholding Tax (WHT) is deducted. Your net dividend is credited automatically to your multi-currency wallet every quarter with an itemized tax voucher.',
+        a: 'Rental yields collected from tenants are calculated into Net Operating Income (NOI = Gross Revenue minus Operating Expenses and Management Fees). Applicable statutory tax withholding is deducted and documented on itemized settlement vouchers, with net dividends disbursed directly to your platform wallet.',
     },
     {
         q: 'What is the minimum amount required to start investing?',
-        a: 'You can begin investing with as little as ₦1,000,000 per fractional unit in our syndicated commercial and residential offerings, allowing investors to diversify across prime Lagos and Nigerian real estate assets without large capital outlays.',
+        a: 'Investment entry minimums vary by property asset and syndication structure. Available unit prices and minimum entry thresholds are explicitly listed for each property in the catalog, allowing flexible portfolio diversification without large single-asset capital outlays.',
     },
     {
         q: 'Can I sell or transfer my fractional ownership units?',
-        a: 'Yes. Platform ownership records can be held for long-term rental yield, sold on the upcoming peer-to-peer secondary market, or liquidated upon full property capital exit, with all historical ownership transactions recorded on an immutable ledger.',
+        a: 'Yes. Platform ownership records can be held for long-term rental yield, transferred pursuant to applicable syndicate terms, or liquidated upon full property capital exit, with all historical ownership transactions recorded on an immutable double-entry ledger.',
     },
 ];
 </script>
@@ -53,8 +60,7 @@ const faqs = [
                 <nav class="hidden md:flex items-center space-x-8 text-sm font-semibold text-slate-300">
                     <Link :href="route('properties.index')" class="hover:text-white transition-colors">Catalog</Link>
                     <a href="#how-it-works" class="hover:text-white transition-colors">How It Works</a>
-                    <a href="#investment-models" class="hover:text-white transition-colors">Investment Models</a>
-                    <a href="#legal-safeguards" class="hover:text-white transition-colors">Legal Title</a>
+                    <a href="#legal-safeguards" class="hover:text-white transition-colors">Title & Governance</a>
                     <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
                 </nav>
 
@@ -99,7 +105,7 @@ const faqs = [
                     </h1>
 
                     <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
-                        Acquire verified legal fractional title deeds in prime commercial and residential assets. Earn automated quarterly rental yields and capital gains backed by registered Deeds of Assignment.
+                        Acquire verified fractional ownership allocations in prime commercial and residential properties. Earn automated quarterly rental yields backed by verified legal ownership documentation and double-entry ledgers.
                     </p>
 
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-4">
@@ -123,7 +129,7 @@ const faqs = [
                             <svg class="h-4 w-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                             </svg>
-                            <span>100% C of O Title Clearance</span>
+                            <span>Verified Due Diligence</span>
                         </div>
                         <div class="flex items-center gap-2">
                             <svg class="h-4 w-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -135,7 +141,7 @@ const faqs = [
                             <svg class="h-4 w-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
-                            <span>Deeds of Assignment</span>
+                            <span>Legal Title Documentation</span>
                         </div>
                     </div>
                 </div>
@@ -145,32 +151,32 @@ const faqs = [
             <div class="absolute -right-20 top-0 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl pointer-events-none"></div>
         </section>
 
-        <!-- Live Platform Metrics Strip -->
+        <!-- Live Platform Metrics Strip (100% Dynamic from Backend Props) -->
         <section class="bg-white border-b border-slate-200/80 py-8 shadow-sm">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center divide-y md:divide-y-0 md:divide-x divide-slate-100">
                     <div class="space-y-1">
                         <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Portfolio Value</span>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
-                            {{ formatPrice(platformStats?.totalAum || 980000000) }}
+                            {{ formatPrice(platformStats?.totalAum || 0) }}
                         </div>
                     </div>
                     <div class="space-y-1 pt-4 md:pt-0">
                         <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Active Cleared Properties</span>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
-                            {{ platformStats?.totalProperties || 3 }} Assets
+                            {{ platformStats?.totalProperties ?? 0 }} Assets
                         </div>
                     </div>
                     <div class="space-y-1 pt-4 md:pt-0">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Verified Titleholders</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Verified Investors</span>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
-                            {{ platformStats?.totalInvestors || 1 }} Investors
+                            {{ platformStats?.totalInvestors ?? 0 }} Investors
                         </div>
                     </div>
                     <div class="space-y-1 pt-4 md:pt-0">
                         <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Rental Yields Disbursed</span>
                         <div class="text-2xl sm:text-3xl font-black text-emerald-600 font-mono">
-                            {{ formatPrice(platformStats?.totalDividendsDisbursed || 7200000) }}
+                            {{ formatPrice(platformStats?.totalDividendsDisbursed || 0) }}
                         </div>
                     </div>
                 </div>
@@ -184,7 +190,7 @@ const faqs = [
                     <span class="text-xs font-bold uppercase tracking-widest text-blue-600">Curated Investment Opportunities</span>
                     <h2 class="text-3xl font-bold tracking-tight text-slate-900">Featured Real Estate Assets</h2>
                     <p class="text-sm text-slate-500 max-w-xl">
-                        High-yield institutional properties currently open for unit syndication with pre-cleared root of title.
+                        Prime institutional properties open for unit syndication with pre-cleared legal status.
                     </p>
                 </div>
                 <Link
@@ -196,7 +202,7 @@ const faqs = [
             </div>
 
             <!-- Property Cards Grid -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div v-if="featuredProperties && featuredProperties.length > 0" class="grid grid-cols-1 md:grid-cols-3 gap-8">
                 <div
                     v-for="prop in featuredProperties"
                     :key="prop.id"
@@ -210,24 +216,22 @@ const faqs = [
                                 :alt="prop.title"
                                 class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
                             />
+                            <div v-else class="h-full w-full flex items-center justify-center text-slate-400">
+                                🏢 No Photo Available
+                            </div>
                             <div class="absolute top-4 left-4">
                                 <span class="px-3 py-1 rounded-full text-[10px] font-bold bg-white/90 backdrop-blur-md text-slate-800 shadow-sm uppercase tracking-wide">
-                                    {{ prop.investment_model }}
+                                    {{ prop.investment_model === 'fractional' ? 'Fractional Units' : 'Whole Syndication' }}
                                 </span>
                             </div>
                             <div class="absolute top-4 right-4">
-                                <span class="px-3 py-1 rounded-full text-[10px] font-bold bg-emerald-500 text-white shadow-sm flex items-center gap-1">
-                                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                    </svg>
-                                    Title Cleared
-                                </span>
+                                <StatusBadge :status="prop.legal_clearance_status" size="sm" pulse />
                             </div>
                         </div>
 
                         <div class="p-6 space-y-4">
                             <div class="space-y-1">
-                                <h3 class="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                                <h3 class="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">
                                     {{ prop.title }}
                                 </h3>
                                 <p class="text-xs text-slate-500 flex items-center gap-1">
@@ -266,6 +270,25 @@ const faqs = [
                     </div>
                 </div>
             </div>
+
+            <!-- Empty State Fallback -->
+            <div v-else class="text-center py-16 bg-white rounded-3xl border border-slate-200/80 p-8 space-y-3">
+                <div class="h-12 w-12 rounded-2xl bg-slate-100 flex items-center justify-center text-2xl mx-auto text-slate-400">
+                    🏛️
+                </div>
+                <h3 class="font-bold text-base text-slate-800">No Featured Properties Available</h3>
+                <p class="text-xs text-slate-500 max-w-md mx-auto">
+                    New pre-cleared institutional real estate assets are currently undergoing legal due diligence. Explore the catalog or register for alerts.
+                </p>
+                <div class="pt-2">
+                    <Link
+                        :href="route('properties.index')"
+                        class="inline-block px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shadow-sm"
+                    >
+                        Browse Full Catalog
+                    </Link>
+                </div>
+            </div>
         </section>
 
         <!-- How PropertyPro Works (3-Step Section) -->
@@ -275,7 +298,7 @@ const faqs = [
                     <span class="text-xs font-bold uppercase tracking-widest text-blue-600">Simple & Rigorous</span>
                     <h2 class="text-3xl font-bold tracking-tight text-slate-900">How PropertyPro Operates</h2>
                     <p class="text-sm text-slate-500">
-                        Bridging institutional due diligence with friction-free fintech fractional access.
+                        Bridging institutional due diligence with friction-free fractional real estate access.
                     </p>
                 </div>
 
@@ -285,9 +308,9 @@ const faqs = [
                         <div class="h-12 w-12 rounded-2xl bg-blue-600 text-white font-extrabold text-lg flex items-center justify-center shadow-md shadow-blue-500/20">
                             1
                         </div>
-                        <h3 class="text-lg font-bold text-slate-900">Legal Title Clearance</h3>
+                        <h3 class="text-lg font-bold text-slate-900">Legal Title Due Diligence</h3>
                         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                            Every property undergoes independent land registry searches at the Lands Bureau, root of title validation (C of O / Governor's Consent), and legal sign-off before being listed for fractional sale.
+                            Every property undergoes independent land registry searches, root of title validation, and legal clearance review before being cleared for fractional syndication.
                         </p>
                     </div>
 
@@ -298,7 +321,7 @@ const faqs = [
                         </div>
                         <h3 class="text-lg font-bold text-slate-900">Fractional Acquisition</h3>
                         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                            Select the number of ownership units to purchase. Remit funds seamlessly via bank transfer or Paystack. Receive an official certificate of fractional ownership recorded on the platform register.
+                            Select the number of ownership units to purchase. Remit funds securely via bank transfer or Paystack. Receive verified ownership documentation recorded on the platform register.
                         </p>
                     </div>
 
@@ -307,9 +330,9 @@ const faqs = [
                         <div class="h-12 w-12 rounded-2xl bg-blue-600 text-white font-extrabold text-lg flex items-center justify-center shadow-md shadow-blue-500/20">
                             3
                         </div>
-                        <h3 class="text-lg font-bold text-slate-900">Quarterly Dividends & Trading</h3>
+                        <h3 class="text-lg font-bold text-slate-900">Rental Dividends & Distribution</h3>
                         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                            Earn quarterly rental yields based on Net Operating Income with statutory 10% Withholding Tax automatically deducted. Withdraw funds to your bank or trade units on the secondary market.
+                            Earn periodic rental distributions calculated from Net Operating Income with itemized tax withholding vouchers. Withdraw funds directly to your bank account.
                         </p>
                     </div>
                 </div>
@@ -327,15 +350,15 @@ const faqs = [
                         Legal Governance & Title Security
                     </span>
                     <h2 class="text-3xl font-extrabold tracking-tight">
-                        Not Just App Units — Legally Documented Title Interests.
+                        Legally Documented Title Interests.
                     </h2>
                     <p class="text-sm text-slate-300 leading-relaxed">
-                        PropertyPro enforces the approved decision on legal fractional ownership interests held directly by investors. We do not substitute app database counters for legal title.
+                        PropertyPro enforces verified ownership structures held directly by investors. Every fractional holding is governed by legal ownership documentation.
                     </p>
                     <ul class="space-y-3 text-xs sm:text-sm text-slate-300">
                         <li class="flex items-center gap-3">
                             <span class="h-6 w-6 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">✓</span>
-                            <span>Direct Deeds of Fractional Assignment or SPV shareholding structures.</span>
+                            <span>Direct Deeds of Assignment or SPV shareholding structures.</span>
                         </li>
                         <li class="flex items-center gap-3">
                             <span class="h-6 w-6 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">✓</span>
@@ -352,19 +375,19 @@ const faqs = [
                     <h3 class="text-sm font-bold text-white uppercase tracking-wider">Title Verification Standards</h3>
                     <div class="space-y-3 text-xs text-slate-300">
                         <div class="p-3.5 bg-slate-900/60 rounded-xl border border-slate-700 flex justify-between items-center">
-                            <span>Governor's Consent & C of O</span>
-                            <span class="text-emerald-400 font-bold">Mandatory</span>
+                            <span>Root of Title Documentation</span>
+                            <span class="text-emerald-400 font-bold">Required</span>
                         </div>
                         <div class="p-3.5 bg-slate-900/60 rounded-xl border border-slate-700 flex justify-between items-center">
                             <span>Independent Legal Due Diligence</span>
-                            <span class="text-emerald-400 font-bold">Certified</span>
+                            <span class="text-emerald-400 font-bold">Enforced</span>
                         </div>
                         <div class="p-3.5 bg-slate-900/60 rounded-xl border border-slate-700 flex justify-between items-center">
-                            <span>Statutory 10% Withholding Tax (WHT)</span>
-                            <span class="text-blue-400 font-bold">Compliant</span>
+                            <span>Itemized Tax Settlement Vouchers</span>
+                            <span class="text-blue-400 font-bold">Automated</span>
                         </div>
                         <div class="p-3.5 bg-slate-900/60 rounded-xl border border-slate-700 flex justify-between items-center">
-                            <span>Ownership Precision</span>
+                            <span>Ownership Allocation Precision</span>
                             <span class="text-white font-mono font-bold">DECIMAL(9,6)</span>
                         </div>
                     </div>
@@ -417,7 +440,7 @@ const faqs = [
                     <div class="space-y-4 md:col-span-1">
                         <ApplicationLogo text-color="text-white" />
                         <p class="text-slate-400 leading-relaxed">
-                            Institutional real estate syndication and fractional ownership platform. Documented titles and automated yields.
+                            Institutional real estate syndication and fractional investment platform. Documented titles and automated yields.
                         </p>
                     </div>
 
@@ -426,30 +449,30 @@ const faqs = [
                         <ul class="space-y-2">
                             <li><Link :href="route('properties.index')" class="hover:text-white">Property Catalog</Link></li>
                             <li><a href="#how-it-works" class="hover:text-white">How It Works</a></li>
-                            <li><a href="#legal-safeguards" class="hover:text-white">Title Clearance</a></li>
+                            <li><a href="#legal-safeguards" class="hover:text-white">Title & Governance</a></li>
                         </ul>
                     </div>
 
                     <div>
-                        <h4 class="font-bold text-white text-sm uppercase tracking-wider mb-4">Governance</h4>
+                        <h4 class="font-bold text-white text-sm uppercase tracking-wider mb-4">Investor Resources</h4>
                         <ul class="space-y-2">
-                            <li><a href="#faq" class="hover:text-white">Legal FAQ</a></li>
-                            <li><span class="text-slate-500">Bloomfield Law Practice Sign-off</span></li>
-                            <li><span class="text-slate-500">Lagos Lands Bureau Registry</span></li>
+                            <li><a href="#faq" class="hover:text-white">Investor FAQ</a></li>
+                            <li><Link :href="route('login')" class="hover:text-white">Investor Portal</Link></li>
+                            <li><Link :href="route('register.agent')" class="hover:text-white">Agent Affiliate Program</Link></li>
                         </ul>
                     </div>
 
                     <div>
-                        <h4 class="font-bold text-white text-sm uppercase tracking-wider mb-4">Security</h4>
+                        <h4 class="font-bold text-white text-sm uppercase tracking-wider mb-4">Security & Disclosure</h4>
                         <p class="text-slate-400 leading-relaxed">
-                            All investments undergo KYC/BVN validation and double-entry multi-currency ledger verification. Real estate investments carry risk; past performance is not a guarantee of future returns.
+                            Investor onboarding includes regulatory identity verification and double-entry multi-currency ledger accounting. Real estate investments carry risk; past performance is not a guarantee of future returns.
                         </p>
                     </div>
                 </div>
 
                 <div class="pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-slate-500">
                     <p>&copy; {{ new Date().getFullYear() }} PropertyPro Technology Limited. All rights reserved.</p>
-                    <p>Secured Multi-Currency Real Estate Infrastructure</p>
+                    <p>Protected Multi-Currency Real Estate Infrastructure</p>
                 </div>
             </div>
         </footer>

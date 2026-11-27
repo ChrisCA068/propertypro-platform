@@ -7,6 +7,7 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 const props = defineProps({
     status: {
         type: String,
+        default: '',
     },
 });
 
@@ -22,39 +23,42 @@ const verificationLinkSent = computed(
 </script>
 
 <template>
-    <GuestLayout>
-        <Head title="Email Verification" />
+    <GuestLayout
+        title="Verify Email — PropertyPro"
+        heading="Email Verification Required"
+        subheading="Please verify your email address to access your investment portfolio."
+    >
+        <Head title="Email Verification — PropertyPro" />
 
-        <div class="mb-4 text-sm text-gray-600">
-            Thanks for signing up! Before getting started, could you verify your
-            email address by clicking on the link we just emailed to you? If you
-            didn't receive the email, we will gladly send you another.
+        <div class="mb-4 text-xs text-slate-600 leading-relaxed">
+            Thanks for opening a PropertyPro account. Before proceeding, please click on the verification link we just emailed to your address. If you did not receive it, we will gladly dispatch another.
         </div>
 
         <div
-            class="mb-4 text-sm font-medium text-green-600"
             v-if="verificationLinkSent"
+            class="mb-4 p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold border border-emerald-200"
         >
-            A new verification link has been sent to the email address you
-            provided during registration.
+            A new verification link has been dispatched to your email address.
         </div>
 
-        <form @submit.prevent="submit">
-            <div class="mt-4 flex items-center justify-between">
+        <form @submit.prevent="submit" class="space-y-4">
+            <div class="flex items-center justify-between pt-2">
                 <PrimaryButton
-                    :class="{ 'opacity-25': form.processing }"
+                    class="py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
+                    :class="{ 'opacity-50 cursor-not-allowed': form.processing }"
                     :disabled="form.processing"
                 >
-                    Resend Verification Email
+                    {{ form.processing ? 'Sending...' : 'Resend Verification Email' }}
                 </PrimaryButton>
 
                 <Link
                     :href="route('logout')"
                     method="post"
                     as="button"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                    >Log Out</Link
+                    class="text-xs font-semibold text-slate-500 hover:text-slate-800 underline transition"
                 >
+                    Log Out
+                </Link>
             </div>
         </form>
     </GuestLayout>

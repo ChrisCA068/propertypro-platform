@@ -26,7 +26,7 @@ const form = useForm({
     business_address: '',
     city: '',
     state: '',
-    country: '',
+    country: 'Nigeria',
 });
 
 const submit = () => {
@@ -37,34 +37,29 @@ const submit = () => {
 </script>
 
 <template>
-    <GuestLayout>
+    <GuestLayout
+        title="Agent Accreditation — PropertyPro"
+        heading="Partner Affiliate Application"
+        subheading="Join our syndicated partner network and earn multi-tier referral commissions."
+    >
         <Head title="Agent Registration — PropertyPro" />
 
-        <div class="mb-6 text-center">
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 mb-2">
-                Affiliate & Partner Program
-            </span>
-            <h2 class="text-2xl font-bold text-gray-900">Register as PropertyPro Agent</h2>
-            <p class="text-sm text-gray-600 mt-1">
-                Earn multi-tier referral commissions and market premier real estate estates
-            </p>
-        </div>
-
-        <form @submit.prevent="submit" class="space-y-4">
+        <form @submit.prevent="submit" class="space-y-4 text-xs">
             <!-- Personal Identity -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <InputLabel for="first_name" value="First Name *" />
                     <TextInput
                         id="first_name"
                         type="text"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.first_name"
                         required
                         autofocus
                         autocomplete="given-name"
+                        placeholder="e.g. Olumide"
                     />
-                    <InputError class="mt-2" :message="form.errors.first_name" />
+                    <InputError class="mt-1.5" :message="form.errors.first_name" />
                 </div>
 
                 <div>
@@ -72,27 +67,30 @@ const submit = () => {
                     <TextInput
                         id="last_name"
                         type="text"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.last_name"
                         required
                         autocomplete="family-name"
+                        placeholder="e.g. Adeleke"
                     />
-                    <InputError class="mt-2" :message="form.errors.last_name" />
+                    <InputError class="mt-1.5" :message="form.errors.last_name" />
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Contact -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <InputLabel for="email" value="Email Address *" />
                     <TextInput
                         id="email"
                         type="email"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.email"
                         required
                         autocomplete="username"
+                        placeholder="agent@brokerage.com"
                     />
-                    <InputError class="mt-2" :message="form.errors.email" />
+                    <InputError class="mt-1.5" :message="form.errors.email" />
                 </div>
 
                 <div>
@@ -100,29 +98,30 @@ const submit = () => {
                     <TextInput
                         id="phone"
                         type="tel"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.phone"
                         required
-                        placeholder="+1 (555) 000-0000"
+                        placeholder="+234 800 000 0000"
                         autocomplete="tel"
                     />
-                    <InputError class="mt-2" :message="form.errors.phone" />
+                    <InputError class="mt-1.5" :message="form.errors.phone" />
                 </div>
             </div>
 
             <!-- Passwords -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <InputLabel for="password" value="Password *" />
                     <TextInput
                         id="password"
                         type="password"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.password"
                         required
                         autocomplete="new-password"
+                        placeholder="••••••••"
                     />
-                    <InputError class="mt-2" :message="form.errors.password" />
+                    <InputError class="mt-1.5" :message="form.errors.password" />
                 </div>
 
                 <div>
@@ -130,100 +129,113 @@ const submit = () => {
                     <TextInput
                         id="password_confirmation"
                         type="password"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.password_confirmation"
                         required
                         autocomplete="new-password"
+                        placeholder="••••••••"
                     />
-                    <InputError class="mt-2" :message="form.errors.password_confirmation" />
+                    <InputError class="mt-1.5" :message="form.errors.password_confirmation" />
                 </div>
             </div>
 
-            <!-- Optional Agency / Real Estate Credentials -->
-            <div class="border-t border-gray-100 pt-3">
-                <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Agency Details (Optional during signup)</p>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Agency Credentials -->
+            <div class="border-t border-slate-100 pt-3 space-y-3">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Brokerage & Real Estate Credentials</span>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <InputLabel for="agency_name" value="Agency / Brokerage Name" />
                         <TextInput
                             id="agency_name"
                             type="text"
-                            class="mt-1 block w-full"
+                            class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                             v-model="form.agency_name"
-                            placeholder="e.g. Apex Realty Partners"
+                            placeholder="e.g. Prime Realty Partners"
                         />
-                        <InputError class="mt-2" :message="form.errors.agency_name" />
+                        <InputError class="mt-1.5" :message="form.errors.agency_name" />
                     </div>
 
                     <div>
-                        <InputLabel for="license_number" value="Agent License / Reg Number" />
+                        <InputLabel for="license_number" value="Agent License / CAC Reg #" />
                         <TextInput
                             id="license_number"
                             type="text"
-                            class="mt-1 block w-full"
+                            class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500 font-mono"
                             v-model="form.license_number"
-                            placeholder="e.g. RE-98234-X"
+                            placeholder="e.g. RC-1029384"
                         />
-                        <InputError class="mt-2" :message="form.errors.license_number" />
+                        <InputError class="mt-1.5" :message="form.errors.license_number" />
                     </div>
                 </div>
 
-                <div class="mt-3">
+                <div>
                     <InputLabel for="business_address" value="Business Address" />
                     <TextInput
                         id="business_address"
                         type="text"
-                        class="mt-1 block w-full"
+                        class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500"
                         v-model="form.business_address"
-                        placeholder="Street address or office suite"
+                        placeholder="Office address, suite, or building"
                     />
-                    <InputError class="mt-2" :message="form.errors.business_address" />
+                    <InputError class="mt-1.5" :message="form.errors.business_address" />
                 </div>
 
-                <div class="grid grid-cols-3 gap-2 mt-3">
+                <div class="grid grid-cols-3 gap-3">
                     <div>
                         <InputLabel for="city" value="City" />
-                        <TextInput id="city" type="text" class="mt-1 block w-full" v-model="form.city" />
+                        <TextInput id="city" type="text" class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500" v-model="form.city" placeholder="Lagos" />
                     </div>
                     <div>
-                        <InputLabel for="state" value="State / Region" />
-                        <TextInput id="state" type="text" class="mt-1 block w-full" v-model="form.state" />
+                        <InputLabel for="state" value="State" />
+                        <TextInput id="state" type="text" class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500" v-model="form.state" placeholder="Lagos State" />
                     </div>
                     <div>
                         <InputLabel for="country" value="Country" />
-                        <TextInput id="country" type="text" class="mt-1 block w-full" v-model="form.country" />
+                        <TextInput id="country" type="text" class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500" v-model="form.country" />
                     </div>
                 </div>
             </div>
 
-            <!-- Referral Code -->
+            <!-- Sponsor Referral Code -->
             <div>
                 <InputLabel for="ref" value="Sponsor Referral Code (Optional)" />
                 <TextInput
                     id="ref"
                     type="text"
-                    class="mt-1 block w-full font-mono uppercase tracking-wider"
+                    class="mt-1 block w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500 font-mono uppercase tracking-wider"
                     v-model="form.ref"
-                    placeholder="e.g. K9W4MZ2P"
+                    placeholder="e.g. SPONSOR-42"
                 />
-                <InputError class="mt-2" :message="form.errors.ref" />
+                <InputError class="mt-1.5" :message="form.errors.ref" />
             </div>
 
-            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
-                ℹ️ <strong>Agent Onboarding Process:</strong> Agent accounts are submitted for compliance review upon registration. You will receive immediate dashboard status updates while administrator review is underway.
+            <!-- Compliance Notice Banner -->
+            <div class="bg-blue-50 border border-blue-100 rounded-2xl p-3.5 text-[11px] text-blue-900 leading-relaxed space-y-1">
+                <span class="font-bold flex items-center gap-1.5 text-blue-800">
+                    <span>📋</span> Compliance Accreditation Review
+                </span>
+                <p>
+                    Agent partner applications undergo administrative review. You will receive immediate dashboard status updates upon account registration.
+                </p>
             </div>
 
+            <!-- Submit Action -->
             <div class="pt-2">
-                <PrimaryButton class="w-full justify-center py-3 bg-emerald-600 hover:bg-emerald-500" :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                    Submit Agent Application
+                <PrimaryButton
+                    class="w-full justify-center py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition"
+                    :class="{ 'opacity-50 cursor-not-allowed': form.processing }"
+                    :disabled="form.processing"
+                >
+                    {{ form.processing ? 'Submitting Application...' : 'Submit Agent Application &rarr;' }}
                 </PrimaryButton>
             </div>
 
-            <div class="border-t border-gray-200 pt-4 mt-6 text-center">
-                <p class="text-sm text-gray-600">
+            <!-- Footer Links -->
+            <div class="border-t border-slate-100 pt-5 mt-6 text-center">
+                <p class="text-xs text-slate-600">
                     Already registered?
-                    <Link :href="route('login')" class="font-medium text-indigo-600 hover:text-indigo-500 underline">
+                    <Link :href="route('login')" class="font-bold text-blue-600 hover:text-blue-700 ml-1">
                         Sign in
                     </Link>
                 </p>
