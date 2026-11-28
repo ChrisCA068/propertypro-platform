@@ -28,6 +28,7 @@ use App\Http\Controllers\Investor\InvestorPortfolioController;
 use App\Http\Controllers\Kyc\KycDocumentController;
 use App\Http\Controllers\Kyc\UserKycController;
 use App\Http\Controllers\LegalOwnershipController;
+use App\Http\Controllers\Partner\PartnerPortalController;
 use App\Http\Controllers\Payment\OfflinePaymentController;
 use App\Http\Controllers\Payment\PaystackPaymentController;
 use App\Http\Controllers\ProfileController;
@@ -135,6 +136,13 @@ Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->p
 Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->prefix('withdrawals')->group(function () {
     Route::get('/', [WithdrawalController::class, 'index'])->name('withdrawals.index');
     Route::post('/', [WithdrawalController::class, 'store'])->name('withdrawals.store');
+});
+
+// Partner Self-Service Portal (Scoped by verified Partner & active PartnerUser membership)
+Route::middleware(['auth', 'account.active', 'verified'])->prefix('partner')->name('partner.')->group(function () {
+    Route::get('/', [PartnerPortalController::class, 'index'])->name('portal.index');
+    Route::get('/{partner}/feeds/{feed}/imports', [PartnerPortalController::class, 'imports'])->name('feeds.imports');
+    Route::post('/{partner}/feeds/{feed}/ingest', [PartnerPortalController::class, 'ingest'])->name('feeds.ingest');
 });
 
 // Agent Onboarding & Earnings Routes
