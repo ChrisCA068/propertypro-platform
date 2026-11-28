@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     currencies: Array,
@@ -9,13 +9,17 @@ const props = defineProps({
     models: Array,
     structures: Array,
     statuses: Array,
+    estates: Array,
 });
 
 const featureInput = ref('');
 
 const form = useForm({
     title: '',
+    property_code: '',
     property_type: props.types[0] || 'residential',
+    estate_id: '',
+    estate_phase_id: '',
     investment_model: 'fractional',
     ownership_structure: 'direct_deed_of_assignment',
     status: 'draft',
@@ -26,6 +30,12 @@ const form = useForm({
     min_investment_amount: '',
     max_investment_amount: '',
     projected_tenure_months: '',
+    land_size_sqm: '',
+    unit_size_sqm: '',
+    expected_roi_percent: '',
+    supports_outright: true,
+    supports_instalments: false,
+    is_featured: false,
     location_address: '',
     location_city: 'Lagos',
     location_state: 'Lagos',
@@ -35,6 +45,16 @@ const form = useForm({
     longitude: '',
     description: '',
     features: ['High Rental Yield', 'Gated Security Estate', 'Verified Title (C of O)'],
+});
+
+const availablePhases = computed(() => {
+    if (!form.estate_id || !props.estates) return [];
+    const match = props.estates.find((e) => String(e.id) === String(form.estate_id));
+    return match?.phases || [];
+});
+
+watch(() => form.estate_id, () => {
+    form.estate_phase_id = '';
 });
 
 const addFeature = () => {
@@ -139,6 +159,27 @@ const submit = () => {
                                     <option v-for="s in statuses" :key="s" :value="s">{{ s.replace('_', ' ').toUpperCase() }}</option>
                                 </select>
                             </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Property Code (Optional)</label>
+                                <input v-model="form.property_code" type="text" placeholder="e.g. PRP-LAG-001" class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 font-mono uppercase" />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Parent Estate (Optional)</label>
+                                <select v-model="form.estate_id" class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4">
+                                    <option value="">Standalone Property (No Estate)</option>
+                                    <option v-for="est in estates" :key="est.id" :value="est.id">{{ est.name }} ({{ est.code }})</option>
+                                </select>
+                            </div>
+
+                            <div v-if="form.estate_id">
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Estate Phase</label>
+                                <select v-model="form.estate_phase_id" class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4">
+                                    <option value="">All Phases / General</option>
+                                    <option v-for="ph in availablePhases" :key="ph.id" :value="ph.id">{{ ph.name }} ({{ ph.code }})</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
@@ -214,6 +255,33 @@ const submit = () => {
                                     class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
                                 />
                             </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Land Size (sqm)</label>
+                                <input v-model="form.land_size_sqm" type="number" step="0.01" placeholder="e.g. 600" class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 font-mono" />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Unit Size (sqm)</label>
+                                <input v-model="form.unit_size_sqm" type="number" step="0.01" placeholder="e.g. 300" class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 font-mono" />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Expected ROI (%)</label>
+                                <input v-model="form.expected_roi_percent" type="number" step="0.1" placeholder="e.g. 18.5" class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 font-mono" />
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-6 mt-5 text-xs font-semibold text-gray-700">
+                            <label class="inline-flex items-center gap-2">
+                                <input v-model="form.supports_outright" type="checkbox" class="rounded border-gray-300 text-indigo-600" /> Supports Outright Payment
+                            </label>
+                            <label class="inline-flex items-center gap-2">
+                                <input v-model="form.supports_instalments" type="checkbox" class="rounded border-gray-300 text-indigo-600" /> Supports Instalment Plans
+                            </label>
+                            <label class="inline-flex items-center gap-2">
+                                <input v-model="form.is_featured" type="checkbox" class="rounded border-gray-300 text-indigo-600" /> Feature on Marketplace Homepage
+                            </label>
                         </div>
                     </div>
 

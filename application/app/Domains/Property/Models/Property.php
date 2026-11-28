@@ -29,7 +29,10 @@ class Property extends Model
         'uuid',
         'title',
         'slug',
+        'property_code',
         'property_type',
+        'estate_id',
+        'estate_phase_id',
         'investment_model',
         'ownership_structure',
         'total_legal_ownership_percent',
@@ -50,6 +53,13 @@ class Property extends Model
         'min_investment_amount',
         'max_investment_amount',
         'projected_tenure_months',
+        'land_size_sqm',
+        'unit_size_sqm',
+        'expected_roi_percent',
+        'supports_outright',
+        'supports_instalments',
+        'is_featured',
+        'popularity_score',
         'location_address',
         'location_city',
         'location_state',
@@ -81,6 +91,13 @@ class Property extends Model
             'min_investment_amount'   => 'decimal:2',
             'max_investment_amount'   => 'decimal:2',
             'projected_tenure_months' => 'integer',
+            'land_size_sqm'           => 'decimal:2',
+            'unit_size_sqm'           => 'decimal:2',
+            'expected_roi_percent'    => 'decimal:2',
+            'supports_outright'       => 'boolean',
+            'supports_instalments'    => 'boolean',
+            'is_featured'             => 'boolean',
+            'popularity_score'        => 'integer',
             'latitude'                => 'decimal:7',
             'longitude'               => 'decimal:7',
             'features'                => 'array',
@@ -111,6 +128,33 @@ class Property extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id');
+    }
+
+    public function estate(): BelongsTo
+    {
+        return $this->belongsTo(Estate::class);
+    }
+
+    public function estatePhase(): BelongsTo
+    {
+        return $this->belongsTo(EstatePhase::class, 'estate_phase_id');
+    }
+
+    public function plots(): HasMany
+    {
+        return $this->hasMany(PropertyPlot::class)->orderBy('grid_row')->orderBy('grid_col')->orderBy('id');
+    }
+
+    public function favourites(): HasMany
+    {
+        return $this->hasMany(PropertyFavourite::class);
+    }
+
+    public function favouritedBy(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'property_favourites')
+            ->withPivot('notify_on_availability')
+            ->withTimestamps();
     }
 
     public function media(): HasMany

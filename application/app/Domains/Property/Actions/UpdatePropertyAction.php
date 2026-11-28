@@ -9,7 +9,9 @@ use App\Domains\LegalOwnership\Enums\OwnershipStatus;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
 use App\Domains\Property\Enums\PropertyStatus;
+use App\Domains\Property\Models\EstatePhase;
 use App\Domains\Property\Models\Property;
+use App\Domains\Property\Services\PropertyFavouriteService;
 use Illuminate\Support\Facades\DB;
 
 class UpdatePropertyAction
@@ -39,7 +41,10 @@ class UpdatePropertyAction
 
         $fillable = [
             'title',
+            'property_code',
             'property_type',
+            'estate_id',
+            'estate_phase_id',
             'investment_model',
             'ownership_structure',
             'status',
@@ -50,6 +55,12 @@ class UpdatePropertyAction
             'min_investment_amount',
             'max_investment_amount',
             'projected_tenure_months',
+            'land_size_sqm',
+            'unit_size_sqm',
+            'expected_roi_percent',
+            'supports_outright',
+            'supports_instalments',
+            'is_featured',
             'location_address',
             'location_city',
             'location_state',
@@ -64,6 +75,15 @@ class UpdatePropertyAction
         return DB::transaction(function () use ($property, $data, $fillable) {
             $lockedProperty = Property::lockForUpdate()->findOrFail($property->id);
             $updateData = array_intersect_key($data, array_flip($fillable));
+
+            $targetEstateId = array_key_exists('estate_id', $updateData)
+                ? ($updateData['estate_id'] !== null && $updateData['estate_id'] !== '' ? (int) $updateData['estate_id'] : null)
+                : $lockedProperty->estate_id;
+            $targetPhaseId = array_key_exists('estate_phase_id', $updateData)
+                ? ($updateData['estate_phase_id'] !== null && $updateData['estate_phase_id'] !== '' ? (int) $updateData['estate_phase_id'] : null)
+                : $lockedProperty->estate_phase_id;
+
+            EstatePhase::assertBelongsToEstate($targetEstateId, $targetPhaseId);
 
             // Normalize status enum or string
             $proposedStatusValue = $lockedProperty->status?->value;
@@ -95,13 +115,26 @@ class UpdatePropertyAction
                 );
             }
 
+            $wasActive = $lockedProperty->status === PropertyStatus::ACTIVE;
+            $previousUnits = (int) ($lockedProperty->available_units ?? 0);
+
             if ($proposedStatusValue === PropertyStatus::ACTIVE->value && ! $lockedProperty->published_at) {
                 $updateData['published_at'] = now();
             }
 
             $lockedProperty->update($updateData);
+            $updated = $lockedProperty->fresh();
 
-            return $lockedProperty->fresh();
+            $becameActive = ! $wasActive && $updated->status === PropertyStatus::ACTIVE;
+            $restockedUnits = $previousUnits === 0 && (int) ($updated->available_units ?? 0) > 0;
+            if ($becameActive || ($updated->status === PropertyStatus::ACTIVE && $restockedUnits)) {
+                app(PropertyFavouriteService::class)->notifyWatchersOfAvailability(
+                    $updated,
+                    $becameActive ? 'Listing is now open and active.' : 'New investment units are now available.'
+                );
+            }
+
+            return $updated;
         });
     }
 }

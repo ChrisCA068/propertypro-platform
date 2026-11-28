@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminConfigurationController;
+use App\Http\Controllers\Admin\AdminEstateController;
 use App\Http\Controllers\Admin\AdminInspectionController;
 use App\Http\Controllers\Admin\AdminKycController;
 use App\Http\Controllers\Admin\AdminLegalClearanceController;
 use App\Http\Controllers\Admin\AdminPaymentController;
 use App\Http\Controllers\Admin\AdminPropertyController;
 use App\Http\Controllers\Admin\AdminPropertyMediaController;
+use App\Http\Controllers\Admin\AdminPropertyPlotController;
 use App\Http\Controllers\Admin\AdminRentalDistributionController;
 use App\Http\Controllers\Admin\AdminWithdrawalController;
 use App\Http\Controllers\Admin\AgentApprovalController;
@@ -28,6 +30,7 @@ use App\Http\Controllers\Property\PropertyInspectionController;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Models\Property;
+use App\Domains\Property\Services\PropertyDiscoveryService;
 use App\Domains\RentalYield\Models\PropertyRentalDistribution;
 use App\Http\Controllers\Withdrawal\WithdrawalController;
 use App\Models\User;
@@ -36,10 +39,11 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 // Public Welcome Page
-Route::get('/', function () {
+Route::get('/', function (PropertyDiscoveryService $discoveryService) {
     $featuredProperties = Property::with(['media' => fn ($q) => $q->where('is_featured', true)])
         ->where('status', PropertyStatus::ACTIVE)
         ->where('legal_clearance_status', LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE)
+        ->orderByDesc('is_featured')
         ->latest('published_at')
         ->take(3)
         ->get();
@@ -48,6 +52,8 @@ Route::get('/', function () {
         'canLogin'           => Route::has('login'),
         'canRegister'        => Route::has('register'),
         'featuredProperties' => $featuredProperties,
+        'recentProperties'   => $discoveryService->recentlyAdded(6),
+        'featuredEstates'    => $discoveryService->featuredEstates(4),
         'platformStats'      => [
             'totalProperties'         => Property::where('status', PropertyStatus::ACTIVE)->count(),
             'totalInvestors'          => User::role('investor')->count(),
@@ -57,11 +63,15 @@ Route::get('/', function () {
     ]);
 })->name('welcome');
 
-// Public Property Discovery & Detail Routes
+// Public Property Discovery, Comparison & Detail Routes (static /compare must precede {property:slug})
 Route::get('/properties', [PropertyDiscoveryController::class, 'index'])->name('properties.index');
+Route::get('/properties/compare', [PropertyDiscoveryController::class, 'compare'])->name('properties.compare');
 Route::get('/properties/{property:slug}', [PropertyDiscoveryController::class, 'show'])->name('properties.show');
 Route::post('/properties/{property:slug}/enquire', [PropertyDiscoveryController::class, 'enquire'])->middleware('throttle:30,1')->name('properties.enquire');
 Route::post('/properties/{property:slug}/inspections', [PropertyInspectionController::class, 'store'])->middleware(['auth', 'account.active', 'verified'])->name('properties.inspections.store');
+Route::post('/properties/{property:slug}/plots/{plot:uuid}/reserve', [PropertyDiscoveryController::class, 'reservePlot'])
+    ->middleware(['auth', 'account.active', 'verified', 'throttle:30,1'])
+    ->name('properties.plots.reserve');
 
 // Paystack Server-to-Server Webhook (CSRF Exempt)
 Route::post('/api/webhooks/paystack', [PaystackPaymentController::class, 'webhook'])->middleware('throttle:120,1')->name('webhooks.paystack');
@@ -81,6 +91,10 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/kyc', [UserKycController::class, 'index'])->name('kyc.index');
     Route::post('/kyc/upload', [UserKycController::class, 'upload'])->name('kyc.upload');
     Route::post('/kyc/submit', [UserKycController::class, 'submit'])->name('kyc.submit');
+
+    Route::get('/favourites', [PropertyDiscoveryController::class, 'favourites'])->name('favourites.index');
+    Route::post('/properties/{property:slug}/favourite', [PropertyDiscoveryController::class, 'toggleFavourite'])->name('properties.favourite.toggle');
+    Route::patch('/properties/{property:slug}/favourite/alert', [PropertyDiscoveryController::class, 'updateFavouriteAlert'])->name('properties.favourite.alert');
 });
 
 // Investor Site Inspections (Requires Active & Verified Account)
@@ -159,7 +173,23 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         Route::post('/legal-clearance/{property:uuid}/signoff', [AdminLegalClearanceController::class, 'signoff'])->name('admin.legal.clearance.signoff');
         Route::post('/legal-clearance/{property:uuid}/hold', [AdminLegalClearanceController::class, 'hold'])->name('admin.legal.clearance.hold');
 
-        // Property Management & Media Suite
+        // Inspection Management Console
+        Route::get('/inspections', [AdminInspectionController::class, 'index'])->name('admin.inspections.index');
+        Route::patch('/inspections/{inspection:uuid}', [AdminInspectionController::class, 'update'])->name('admin.inspections.update');
+
+        // Periodic Rental Yield & Dividend Distribution Engine
+        Route::get('/properties/{property:uuid}/rental-distributions', [AdminRentalDistributionController::class, 'index'])->name('admin.properties.rental-distributions.index');
+        Route::post('/properties/{property:uuid}/rental-distributions', [AdminRentalDistributionController::class, 'store'])->name('admin.properties.rental-distributions.store');
+        Route::post('/rental-distributions/{distribution:uuid}/execute', [AdminRentalDistributionController::class, 'execute'])->name('admin.rental-distributions.execute');
+    });
+
+    // Estate, Property & Plot Inventory Management (Requires manage_properties permission)
+    Route::middleware('permission:manage_properties')->group(function () {
+        Route::get('/estates', [AdminEstateController::class, 'index'])->name('admin.estates.index');
+        Route::post('/estates', [AdminEstateController::class, 'store'])->name('admin.estates.store');
+        Route::put('/estates/{estate:uuid}', [AdminEstateController::class, 'update'])->name('admin.estates.update');
+        Route::post('/estates/{estate:uuid}/phases', [AdminEstateController::class, 'storePhase'])->name('admin.estates.phases.store');
+
         Route::get('/properties', [AdminPropertyController::class, 'index'])->name('admin.properties.index');
         Route::get('/properties/create', [AdminPropertyController::class, 'create'])->name('admin.properties.create');
         Route::post('/properties', [AdminPropertyController::class, 'store'])->name('admin.properties.store');
@@ -170,14 +200,20 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         Route::delete('/properties/media/{media:uuid}', [AdminPropertyMediaController::class, 'destroy'])->name('admin.properties.media.destroy');
         Route::patch('/properties/media/{media:uuid}/featured', [AdminPropertyMediaController::class, 'setFeatured'])->name('admin.properties.media.featured');
 
-        // Inspection Management Console
-        Route::get('/inspections', [AdminInspectionController::class, 'index'])->name('admin.inspections.index');
-        Route::patch('/inspections/{inspection:uuid}', [AdminInspectionController::class, 'update'])->name('admin.inspections.update');
+        // Plot Inventory Management Console
+        Route::get('/properties/{property:uuid}/plots', [AdminPropertyPlotController::class, 'index'])->name('admin.properties.plots.index');
+        Route::post('/properties/{property:uuid}/plots', [AdminPropertyPlotController::class, 'store'])->name('admin.properties.plots.store');
+        Route::post('/properties/{property:uuid}/plots/batch', [AdminPropertyPlotController::class, 'storeBatch'])->name('admin.properties.plots.batch');
+        Route::patch('/properties/{property:uuid}/plots/{plot:uuid}', [AdminPropertyPlotController::class, 'update'])->name('admin.properties.plots.update');
+        Route::post('/properties/{property:uuid}/plots/{plot:uuid}/payment-progress', [AdminPropertyPlotController::class, 'recordPaymentProgress'])->name('admin.properties.plots.payment');
+        Route::post('/properties/{property:uuid}/plots/{plot:uuid}/release', [AdminPropertyPlotController::class, 'release'])->name('admin.properties.plots.release');
+        Route::patch('/properties/{property:uuid}/plots/{plot:uuid}/availability', [AdminPropertyPlotController::class, 'updateAvailability'])->name('admin.properties.plots.availability');
 
-        // Periodic Rental Yield & Dividend Distribution Engine
-        Route::get('/properties/{property:uuid}/rental-distributions', [AdminRentalDistributionController::class, 'index'])->name('admin.properties.rental-distributions.index');
-        Route::post('/properties/{property:uuid}/rental-distributions', [AdminRentalDistributionController::class, 'store'])->name('admin.properties.rental-distributions.store');
-        Route::post('/rental-distributions/{distribution:uuid}/execute', [AdminRentalDistributionController::class, 'execute'])->name('admin.rental-distributions.execute');
+        // Final Allocation & Sale Approval restricted strictly to super_admin|admin with manage_properties
+        Route::middleware('role:super_admin|admin')->group(function () {
+            Route::post('/properties/{property:uuid}/plots/{plot:uuid}/allocate', [AdminPropertyPlotController::class, 'approveAllocation'])->name('admin.properties.plots.allocate');
+            Route::post('/properties/{property:uuid}/plots/{plot:uuid}/sell', [AdminPropertyPlotController::class, 'markSold'])->name('admin.properties.plots.sell');
+        });
     });
 });
 

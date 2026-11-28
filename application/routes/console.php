@@ -9,5 +9,6 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('investments:release-expired')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('plots:release-expired')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('commissions:mature-pending')->hourly()->withoutOverlapping();
 Schedule::command('onboarding:prune-expired')->daily()->withoutOverlapping();

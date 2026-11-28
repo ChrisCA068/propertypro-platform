@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
+import FlashBanner from '@/Components/FlashBanner.vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 
 const page = usePage();
@@ -26,11 +27,49 @@ const switchWorkspace = (targetRole) => {
 
 const sidebarCollapsed = ref(false);
 const mobileMenuOpen = ref(false);
+const mobileToggleBtn = ref(null);
+
+const closeMobileMenu = (restoreFocus = false) => {
+    if (!mobileMenuOpen.value) return;
+    mobileMenuOpen.value = false;
+    if (restoreFocus) {
+        mobileToggleBtn.value?.focus();
+    }
+};
+
+const toggleMobileMenu = () => {
+    mobileMenuOpen.value = !mobileMenuOpen.value;
+};
+
+const handleKeyDown = (event) => {
+    if (event.key === 'Escape' && mobileMenuOpen.value) {
+        closeMobileMenu(true);
+    }
+};
+
+const handleNavClick = (event) => {
+    if (mobileMenuOpen.value && event.target.closest('a[href]')) {
+        mobileMenuOpen.value = false;
+    }
+};
+
+let removeNavigateListener = null;
 
 onMounted(() => {
     const saved = localStorage.getItem('propertypro_sidebar_collapsed');
     if (saved !== null) {
         sidebarCollapsed.value = saved === 'true';
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    removeNavigateListener = router.on('navigate', () => {
+        mobileMenuOpen.value = false;
+    });
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', handleKeyDown);
+    if (typeof removeNavigateListener === 'function') {
+        removeNavigateListener();
     }
 });
 
@@ -60,6 +99,8 @@ const roleBadge = computed(() => {
         <div class="flex-1 flex overflow-hidden">
             <!-- Left Sidebar -->
             <aside
+                id="app-sidebar-nav"
+                aria-label="Primary sidebar navigation"
                 :class="[
                     sidebarCollapsed ? 'w-64 lg:w-20' : 'w-64',
                     mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
@@ -74,10 +115,11 @@ const roleBadge = computed(() => {
 
                     <button
                         type="button"
-                        class="lg:hidden text-slate-400 hover:text-white p-1"
-                        @click="mobileMenuOpen = false"
+                        aria-label="Close navigation menu"
+                        class="lg:hidden text-slate-400 hover:text-white p-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                        @click="closeMobileMenu(true)"
                     >
-                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>
@@ -94,7 +136,11 @@ const roleBadge = computed(() => {
                 </div>
 
                 <!-- Navigation Scroll Container -->
-                <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6 scrollbar-thin scrollbar-thumb-slate-800">
+                <nav
+                    aria-label="Workspace sections"
+                    class="flex-1 overflow-y-auto px-3 py-4 space-y-6 scrollbar-thin scrollbar-thumb-slate-800"
+                    @click="handleNavClick"
+                >
                     <!-- General Links -->
                     <div class="space-y-1">
                         <div v-if="!sidebarCollapsed" class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
@@ -236,6 +282,22 @@ const roleBadge = computed(() => {
                             </svg>
                             <span v-if="!sidebarCollapsed" class="truncate">KYC Verification</span>
                         </Link>
+
+                        <Link
+                            :href="route('favourites.index')"
+                            :class="[
+                                route().current('favourites.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Saved Properties' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Saved Properties</span>
+                        </Link>
                     </div>
 
                     <!-- Agent Partner Portal (Visible to Agents & Super Admins) -->
@@ -340,9 +402,27 @@ const roleBadge = computed(() => {
                         </div>
 
                         <Link
+                            v-if="isSuperAdmin || permissions.includes('manage_properties')"
+                            :href="route('admin.estates.index')"
+                            :class="[
+                                route().current('admin.estates.*') || route().current('admin.properties.plots.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Estates & Plots' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Estates &amp; Plot Map</span>
+                        </Link>
+
+                        <Link
+                            v-if="isSuperAdmin || permissions.includes('manage_properties')"
                             :href="route('admin.properties.index')"
                             :class="[
-                                route().current('admin.properties.*')
+                                route().current('admin.properties.*') && !route().current('admin.properties.plots.*')
                                     ? 'bg-blue-600 text-white font-semibold shadow-sm'
                                     : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
                                 'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
@@ -510,11 +590,15 @@ const roleBadge = computed(() => {
                     <div class="flex items-center gap-3">
                         <!-- Mobile Hamburger Button -->
                         <button
+                            ref="mobileToggleBtn"
                             type="button"
-                            class="lg:hidden p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100"
-                            @click="mobileMenuOpen = true"
+                            aria-controls="app-sidebar-nav"
+                            :aria-expanded="mobileMenuOpen"
+                            :aria-label="mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'"
+                            class="lg:hidden p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                            @click="toggleMobileMenu"
                         >
-                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                             </svg>
                         </button>
@@ -624,20 +708,8 @@ const roleBadge = computed(() => {
                 </div>
 
                 <!-- Flash Notifications -->
-                <div v-if="$page.props.flash?.success || $page.props.flash?.error" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-                    <div v-if="$page.props.flash?.success" class="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl shadow-sm text-sm font-semibold">
-                        <svg class="h-5 w-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span>{{ $page.props.flash.success }}</span>
-                    </div>
-
-                    <div v-if="$page.props.flash?.error" class="flex items-center gap-3 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl shadow-sm text-sm font-semibold">
-                        <svg class="h-5 w-5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span>{{ $page.props.flash.error }}</span>
-                    </div>
+                <div v-if="$page.props.flash?.success || $page.props.flash?.error" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 w-full">
+                    <FlashBanner />
                 </div>
 
                 <!-- Main Content Body -->

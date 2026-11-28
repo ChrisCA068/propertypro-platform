@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     property: Object,
@@ -10,14 +10,21 @@ const props = defineProps({
     models: Array,
     structures: Array,
     statuses: Array,
+    estates: Array,
+    plotsCount: {
+        type: Number,
+        default: 0,
+    },
 });
 
-const featureInput = ref('');
 const activeTab = ref('details'); // 'details' | 'media' | 'inspections'
 
 const form = useForm({
     title: props.property.title,
+    property_code: props.property.property_code || '',
     property_type: props.property.property_type,
+    estate_id: props.property.estate_id || '',
+    estate_phase_id: props.property.estate_phase_id || '',
     investment_model: props.property.investment_model,
     ownership_structure: props.property.ownership_structure || 'direct_deed_of_assignment',
     status: props.property.status,
@@ -28,6 +35,12 @@ const form = useForm({
     min_investment_amount: props.property.min_investment_amount,
     max_investment_amount: props.property.max_investment_amount,
     projected_tenure_months: props.property.projected_tenure_months,
+    land_size_sqm: props.property.land_size_sqm || '',
+    unit_size_sqm: props.property.unit_size_sqm || '',
+    expected_roi_percent: props.property.expected_roi_percent || '',
+    supports_outright: props.property.supports_outright ?? true,
+    supports_instalments: props.property.supports_instalments ?? false,
+    is_featured: props.property.is_featured ?? false,
     location_address: props.property.location_address,
     location_city: props.property.location_city,
     location_state: props.property.location_state,
@@ -39,6 +52,18 @@ const form = useForm({
     features: props.property.features || [],
 });
 
+const availablePhases = computed(() => {
+    if (!form.estate_id || !props.estates) return [];
+    const match = props.estates.find((e) => String(e.id) === String(form.estate_id));
+    return match?.phases || [];
+});
+
+watch(() => form.estate_id, (newVal, oldVal) => {
+    if (String(newVal) !== String(oldVal)) {
+        form.estate_phase_id = '';
+    }
+});
+
 const mediaForm = useForm({
     media_type: 'image',
     title: '',
@@ -47,17 +72,6 @@ const mediaForm = useForm({
     is_featured: false,
     sort_order: 0,
 });
-
-const addFeature = () => {
-    if (featureInput.value.trim() && !form.features.includes(featureInput.value.trim())) {
-        form.features.push(featureInput.value.trim());
-        featureInput.value = '';
-    }
-};
-
-const removeFeature = (index) => {
-    form.features.splice(index, 1);
-};
 
 const submitPropertyUpdate = () => {
     form.put(route('admin.properties.update', props.property.uuid));
@@ -103,7 +117,13 @@ const deleteMedia = (media) => {
                     <p class="text-xs text-gray-500 mt-1">UUID: {{ property.uuid }} &bull; Slug: {{ property.slug }}</p>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <Link
+                        :href="route('admin.properties.plots.index', property.uuid)"
+                        class="px-3 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition"
+                    >
+                        Plot Inventory ({{ plotsCount }})
+                    </Link>
                     <Link
                         :href="route('admin.properties.rental-distributions.index', property.uuid)"
                         class="px-3 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition"
@@ -217,11 +237,32 @@ const deleteMedia = (media) => {
                                     <option v-for="s in statuses" :key="s" :value="s">{{ s.replace('_', ' ').toUpperCase() }}</option>
                                 </select>
                             </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Property Code</label>
+                                <input v-model="form.property_code" type="text" class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 font-mono uppercase" />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Parent Estate</label>
+                                <select v-model="form.estate_id" class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4">
+                                    <option value="">Standalone Property</option>
+                                    <option v-for="est in estates" :key="est.id" :value="est.id">{{ est.name }} ({{ est.code }})</option>
+                                </select>
+                            </div>
+
+                            <div v-if="form.estate_id" class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Estate Phase</label>
+                                <select v-model="form.estate_phase_id" class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4">
+                                    <option value="">General / No Specific Phase</option>
+                                    <option v-for="ph in availablePhases" :key="ph.id" :value="ph.id">{{ ph.name }} ({{ ph.code }})</option>
+                                </select>
+                            </div>
                         </div>
 
                         <!-- Financials -->
                         <div class="border-t border-gray-100 pt-6">
-                            <h4 class="text-sm font-bold text-gray-900 mb-4">Financials & Units</h4>
+                            <h4 class="text-sm font-bold text-gray-900 mb-4">Financials, Units &amp; Marketplace Attributes</h4>
                             <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Price Total</label>
@@ -258,6 +299,33 @@ const deleteMedia = (media) => {
                                         class="w-full text-sm border-gray-200 rounded-xl py-2 px-3 font-mono"
                                     />
                                 </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Land Size (sqm)</label>
+                                    <input v-model="form.land_size_sqm" type="number" step="0.01" class="w-full text-sm border-gray-200 rounded-xl py-2 px-3 font-mono" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Unit Size (sqm)</label>
+                                    <input v-model="form.unit_size_sqm" type="number" step="0.01" class="w-full text-sm border-gray-200 rounded-xl py-2 px-3 font-mono" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Expected ROI (%)</label>
+                                    <input v-model="form.expected_roi_percent" type="number" step="0.1" class="w-full text-sm border-gray-200 rounded-xl py-2 px-3 font-mono" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Tenure (Months)</label>
+                                    <input v-model="form.projected_tenure_months" type="number" class="w-full text-sm border-gray-200 rounded-xl py-2 px-3 font-mono" />
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-6 mt-5 text-xs font-semibold text-gray-700">
+                                <label class="inline-flex items-center gap-2">
+                                    <input v-model="form.supports_outright" type="checkbox" class="rounded border-gray-300 text-indigo-600" /> Outright Payment
+                                </label>
+                                <label class="inline-flex items-center gap-2">
+                                    <input v-model="form.supports_instalments" type="checkbox" class="rounded border-gray-300 text-indigo-600" /> Instalment Plans
+                                </label>
+                                <label class="inline-flex items-center gap-2">
+                                    <input v-model="form.is_featured" type="checkbox" class="rounded border-gray-300 text-indigo-600" /> Featured Listing
+                                </label>
                             </div>
                         </div>
 

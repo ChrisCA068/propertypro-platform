@@ -9,17 +9,20 @@ const props = defineProps({
     statuses: Array,
     types: Array,
     models: Array,
+    estates: Array,
 });
 
 const statusFilter = ref(props.filters.status || '');
 const typeFilter = ref(props.filters.property_type || '');
 const modelFilter = ref(props.filters.investment_model || '');
+const estateFilter = ref(props.filters.estate_id || '');
 
 const applyFilters = () => {
     router.get(route('admin.properties.index'), {
         status: statusFilter.value,
         property_type: typeFilter.value,
         investment_model: modelFilter.value,
+        estate_id: estateFilter.value,
     }, {
         preserveState: true,
         replace: true,
@@ -47,7 +50,13 @@ const formatPrice = (val, curr = 'NGN') => {
                     <h2 class="font-bold text-xl text-gray-900 leading-tight">Property Asset Portfolio</h2>
                     <p class="text-xs text-gray-500 mt-1">Create, catalog, and configure real estate properties, media vaults, and unit syndications</p>
                 </div>
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <Link
+                        :href="route('admin.estates.index')"
+                        class="px-4 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 shadow-sm"
+                    >
+                        Estates &amp; Phases
+                    </Link>
                     <Link
                         :href="route('admin.legal.clearance.index')"
                         class="px-4 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 shadow-sm"
@@ -100,6 +109,16 @@ const formatPrice = (val, curr = 'NGN') => {
                             >
                                 <option value="">All Models</option>
                                 <option v-for="m in models" :key="m" :value="m">{{ m.toUpperCase() }}</option>
+                            </select>
+                        </div>
+                        <div v-if="estates?.length">
+                            <select
+                                v-model="estateFilter"
+                                @change="applyFilters"
+                                class="text-xs border-gray-200 rounded-xl py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500"
+                            >
+                                <option value="">All Estates</option>
+                                <option v-for="e in estates" :key="e.id" :value="e.id">{{ e.name }}</option>
                             </select>
                         </div>
                     </div>
@@ -185,10 +204,16 @@ const formatPrice = (val, curr = 'NGN') => {
                                             View
                                         </Link>
                                         <Link
+                                            :href="route('admin.properties.plots.index', prop.uuid)"
+                                            class="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg"
+                                        >
+                                            Plots ({{ prop.plots_count ?? 0 }})
+                                        </Link>
+                                        <Link
                                             :href="route('admin.properties.edit', prop.uuid)"
                                             class="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg"
                                         >
-                                            Edit & Media
+                                            Edit &amp; Media
                                         </Link>
                                         <button
                                             @click="deleteProperty(prop)"
@@ -213,15 +238,19 @@ const formatPrice = (val, curr = 'NGN') => {
                             Page {{ properties.current_page }} of {{ properties.last_page }}
                         </div>
                         <div class="flex gap-1">
-                            <Component
-                                :is="link.url ? Link : 'span'"
-                                v-for="(link, i) in properties.links"
-                                :key="i"
-                                :href="link.url"
-                                v-html="link.label"
-                                class="px-3 py-1.5 rounded-lg border text-xs"
-                                :class="link.active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'"
-                            />
+                            <template v-for="(link, i) in properties.links" :key="i">
+                                <Link
+                                    v-if="link.url"
+                                    :href="link.url"
+                                    class="px-3 py-1.5 rounded-lg border text-xs"
+                                    :class="link.active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'"
+                                ><span v-html="link.label" /></Link>
+                                <span
+                                    v-else
+                                    class="px-3 py-1.5 rounded-lg border text-xs bg-white text-gray-400 border-gray-200"
+                                    v-html="link.label"
+                                />
+                            </template>
                         </div>
                     </div>
                 </div>

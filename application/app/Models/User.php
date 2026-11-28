@@ -6,6 +6,8 @@ use App\Domains\Agent\Models\AgentProfile;
 use App\Domains\Auth\Enums\AccountStatus;
 use App\Domains\Auth\Models\UserConsent;
 use App\Domains\KYC\Models\KycProfile;
+use App\Domains\Property\Models\Property;
+use App\Domains\Property\Models\PropertyFavourite;
 use App\Domains\Referral\Exceptions\ImmutableSponsorException;
 use App\Domains\Referral\Models\ReferralRelationship;
 use App\Domains\Referral\Services\ReferralService;
@@ -21,11 +23,12 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Spatie\Permission\Traits\HasRoles;
+use Illuminate\Auth\MustVerifyEmail;
 
-class User extends Authenticatable
+class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, HasRoles, SoftDeletes, HasUuids;
+    use HasFactory, Notifiable, HasRoles, SoftDeletes, HasUuids, MustVerifyEmail;
 
     /**
      * The primary key for the model.
@@ -243,5 +246,17 @@ class User extends Authenticatable
     public function consents(): HasMany
     {
         return $this->hasMany(UserConsent::class);
+    }
+
+    public function propertyFavourites(): HasMany
+    {
+        return $this->hasMany(PropertyFavourite::class);
+    }
+
+    public function favouriteProperties(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Property::class, 'property_favourites')
+            ->withPivot('notify_on_availability')
+            ->withTimestamps();
     }
 }

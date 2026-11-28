@@ -34,6 +34,7 @@ const styleConfig = computed(() => {
     // Success / Cleared / Confirmed / Approved / Credited
     if ([
         'active',
+        'available',
         'cleared_for_fractional_sale',
         'legally_confirmed',
         'confirmed',
@@ -51,10 +52,13 @@ const styleConfig = computed(() => {
         };
     }
 
-    // Warning / Pending / Calculated / Correction
+    // Warning / Pending / Reserved / Partial
     if ([
         'pending',
+        'reserved',
         'pending_payment',
+        'payment_pending',
+        'partially_paid',
         'pending_review',
         'pending_verification',
         'pending_documentation',
@@ -70,10 +74,11 @@ const styleConfig = computed(() => {
         };
     }
 
-    // Info / Blue / Processing / Attended
+    // Info / Blue / Allocated / Processing
     if ([
         'proposed',
         'allotted',
+        'allocated',
         'whole',
         'fractional',
         'title_verified',
@@ -87,8 +92,9 @@ const styleConfig = computed(() => {
         };
     }
 
-    // Danger / Rejected / Restrict / Failed / Clawback
+    // Danger / Sold / Rejected / Restrict / Failed
     if ([
+        'sold',
         'rejected',
         'restricted_legal_hold',
         'terminated',

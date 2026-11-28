@@ -1,21 +1,115 @@
 <script setup>
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import ComparisonTray from '@/Components/ComparisonTray.vue';
+import EstatePlotMap from '@/Components/EstatePlotMap.vue';
 import FinCard from '@/Components/FinCard.vue';
+import FlashBanner from '@/Components/FlashBanner.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import StepperModal from '@/Components/StepperModal.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { useCompareStore } from '@/Utils/compareStore';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Bell, Heart, Scale } from 'lucide-vue-next';
+import { computed, onMounted, ref } from 'vue';
 
 const props = defineProps({
     property: {
         type: Object,
         required: true,
     },
+    plots: {
+        type: Array,
+        default: () => [],
+    },
     referralCode: {
         type: String,
         default: '',
     },
+    isFavourited: {
+        type: Boolean,
+        default: false,
+    },
+    notifyOnAvailability: {
+        type: Boolean,
+        default: false,
+    },
 });
+
+const page = usePage();
+const isAuthenticated = computed(() => Boolean(page.props.auth?.user));
+const canReservePlots = computed(() => Boolean(page.props.auth?.user?.email_verified));
+const reservingUuid = ref('');
+const favouriteProcessing = ref(false);
+const alertProcessing = ref(false);
+
+const {
+    compareLimitWarning,
+    syncFromStorage,
+    isCompared,
+    appendCompare,
+    removeCompare,
+    clearCompareWarning,
+} = useCompareStore();
+
+onMounted(() => {
+    syncFromStorage();
+});
+
+const handleCompareToggle = () => {
+    if (isCompared(props.property.slug)) {
+        removeCompare(props.property.slug);
+        return;
+    }
+    appendCompare(props.property.slug);
+};
+
+const toggleFavourite = () => {
+    if (!isAuthenticated.value) {
+        router.visit(route('login'));
+        return;
+    }
+    if (favouriteProcessing.value) return;
+    favouriteProcessing.value = true;
+    router.post(
+        route('properties.favourite.toggle', props.property.slug),
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                favouriteProcessing.value = false;
+            },
+        },
+    );
+};
+
+const toggleAvailabilityAlert = () => {
+    if (alertProcessing.value) return;
+    alertProcessing.value = true;
+    router.patch(
+        route('properties.favourite.alert', props.property.slug),
+        { notify_on_availability: !props.notifyOnAvailability },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                alertProcessing.value = false;
+            },
+        },
+    );
+};
+
+const reservePlot = (plot) => {
+    if (!canReservePlots.value || reservingUuid.value) return;
+    reservingUuid.value = plot.uuid;
+    router.post(
+        route('properties.plots.reserve', [props.property.slug, plot.uuid]),
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                reservingUuid.value = '';
+            },
+        },
+    );
+};
 
 const unitsToBuy = ref(1);
 const selectedMediaIndex = ref(0);
@@ -110,7 +204,31 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                     </Link>
                 </div>
 
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button
+                        type="button"
+                        @click="toggleFavourite"
+                        :disabled="favouriteProcessing"
+                        :aria-pressed="isFavourited"
+                        :aria-label="isFavourited ? 'Remove property from saved list' : 'Save property to favourites'"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                    >
+                        <Heart :class="isFavourited ? 'h-3.5 w-3.5 text-rose-400 fill-rose-400' : 'h-3.5 w-3.5 text-slate-300'" aria-hidden="true" />
+                        <span class="hidden sm:inline">{{ favouriteProcessing ? 'Saving...' : (isFavourited ? 'Saved' : 'Save') }}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="handleCompareToggle"
+                        :aria-pressed="isCompared(property.slug)"
+                        :aria-label="isCompared(property.slug) ? 'Remove property from comparison' : 'Add property to comparison'"
+                        :class="isCompared(property.slug) ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-white/10 hover:bg-white/20 text-white'"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                    >
+                        <Scale class="h-3.5 w-3.5" aria-hidden="true" />
+                        <span class="hidden sm:inline">{{ isCompared(property.slug) ? 'Comparing' : 'Compare' }}</span>
+                    </button>
+
                     <StatusBadge :status="property.legal_clearance_status" size="sm" pulse />
 
                     <Link
@@ -133,6 +251,15 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
 
         <!-- Main Property Viewport -->
         <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1">
+            <!-- Top-Level Feedback & Validation Banner -->
+            <div class="mb-6">
+                <FlashBanner
+                    :error-keys="['favourite', 'notify_on_availability']"
+                    :local-warning="compareLimitWarning"
+                    @dismiss-warning="clearCompareWarning"
+                />
+            </div>
+
             <!-- Mobile Breadcrumb Link -->
             <div class="sm:hidden mb-4">
                 <Link :href="route('properties.index')" class="inline-flex items-center gap-1 text-xs text-blue-600 font-bold">
@@ -208,8 +335,12 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                         <!-- Property Summary Header -->
                         <div class="p-6 sm:p-8 space-y-6">
                             <div class="space-y-2">
-                                <div class="text-xs font-bold uppercase tracking-wider text-blue-600">
-                                    {{ property.property_type }} &bull; {{ property.location_city }}, {{ property.location_state }}, {{ property.location_country }}
+                                <div class="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-600">
+                                    <span>{{ String(property.property_type || '').replace(/_/g, ' ') }}</span>
+                                    <span>&bull;</span>
+                                    <span>{{ property.location_city }}, {{ property.location_state }}, {{ property.location_country }}</span>
+                                    <span v-if="property.property_code" class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">{{ property.property_code }}</span>
+                                    <span v-if="property.estate" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700">{{ property.estate.name }}</span>
                                 </div>
                                 <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
                                     {{ property.title }}
@@ -221,6 +352,23 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                                     </svg>
                                     <span>{{ property.location_address || `${property.location_city}, ${property.location_state}` }}</span>
                                 </p>
+                            </div>
+
+                            <div v-if="isAuthenticated && isFavourited" class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs">
+                                <div class="flex items-center gap-2 text-slate-700 font-semibold">
+                                    <Bell class="h-4 w-4 text-blue-600" />
+                                    <span>Availability notifications for this property</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    @click="toggleAvailabilityAlert"
+                                    :disabled="alertProcessing"
+                                    :aria-pressed="notifyOnAvailability"
+                                    :class="notifyOnAvailability ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'"
+                                    class="px-3 py-1 rounded-lg text-[11px] font-bold transition disabled:opacity-50"
+                                >
+                                    {{ alertProcessing ? 'Updating...' : (notifyOnAvailability ? 'Subscribed' : 'Off') }}
+                                </button>
                             </div>
 
                             <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
@@ -237,7 +385,11 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                                     <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">Unit Price</span>
                                     <span class="text-sm sm:text-base font-extrabold text-blue-600 font-mono">{{ formatCurrency(property.price_per_unit) }}</span>
                                 </div>
-                                <div v-if="property.available_units !== null">
+                                <div v-if="property.expected_roi_percent">
+                                    <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">Projected ROI</span>
+                                    <span class="text-sm sm:text-base font-extrabold text-emerald-700 font-mono">{{ property.expected_roi_percent }}% p.a.</span>
+                                </div>
+                                <div v-else-if="property.available_units !== null">
                                     <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">Available Units</span>
                                     <span class="text-sm sm:text-base font-extrabold text-slate-900 font-mono">{{ property.available_units }} / {{ property.total_units }}</span>
                                 </div>
@@ -248,6 +400,22 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                             </div>
                         </div>
                     </div>
+
+                    <!-- Interactive Estate Plot Map (when property has physical plots) -->
+                    <FinCard
+                        v-if="plots && plots.length > 0"
+                        title="Visual Estate Plot Layout"
+                        subtitle="Inspect available numbered parcels, plot dimensions, and reserve an available plot."
+                    >
+                        <FlashBanner :include-flash="false" :error-keys="['plot']" class="mb-4" />
+                        <EstatePlotMap
+                            :plots="plots"
+                            mode="public"
+                            :can-reserve="canReservePlots"
+                            :reserving-uuid="reservingUuid"
+                            @reserve="reservePlot"
+                        />
+                    </FinCard>
 
                     <!-- Specifications & Legal Due Diligence Matrix -->
                     <FinCard title="Legal Clearance & Asset Specifications" subtitle="Audited title instruments and land registry clearance records.">
@@ -290,10 +458,6 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
 
                     <!-- Enquiry Form -->
                     <FinCard title="Inquire About This Syndication" subtitle="Have questions regarding title deeds, legal holding structure, or payout schedules?">
-                        <div v-if="$page.props.flash?.success" class="mb-4 p-3 bg-emerald-50 text-emerald-800 text-xs rounded-xl border border-emerald-200">
-                            {{ $page.props.flash.success }}
-                        </div>
-
                         <form @submit.prevent="submitEnquiry" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                             <div>
                                 <label class="block font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">First Name *</label>
@@ -563,6 +727,9 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                 </div>
             </form>
         </StepperModal>
+
+        <!-- Persistent Comparison Tray -->
+        <ComparisonTray />
 
         <!-- Institutional Footer -->
         <footer class="bg-slate-950 text-slate-400 py-12 border-t border-slate-800 text-xs mt-16">

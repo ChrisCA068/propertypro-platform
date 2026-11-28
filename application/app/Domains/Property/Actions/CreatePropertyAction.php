@@ -9,6 +9,7 @@ use App\Domains\LegalOwnership\Enums\OwnershipStructure;
 use App\Domains\Property\Enums\InvestmentModel;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Enums\PropertyType;
+use App\Domains\Property\Models\EstatePhase;
 use App\Domains\Property\Models\Property;
 use App\Models\User;
 use Illuminate\Support\Str;
@@ -61,13 +62,20 @@ class CreatePropertyAction
             ? (float) $data['min_investment_amount']
             : ($pricePerUnit ?? $priceTotal);
 
+        $estateId = isset($data['estate_id']) && $data['estate_id'] !== '' ? (int) $data['estate_id'] : null;
+        $phaseId = isset($data['estate_phase_id']) && $data['estate_phase_id'] !== '' ? (int) $data['estate_phase_id'] : null;
+        EstatePhase::assertBelongsToEstate($estateId, $phaseId);
+
         return Property::create([
             'uuid'                              => (string) Str::uuid(),
             'title'                             => $title,
             'slug'                              => $slug,
+            'property_code'                     => ! empty($data['property_code']) ? strtoupper(trim((string) $data['property_code'])) : null,
             'property_type'                     => $data['property_type'] instanceof PropertyType
                 ? $data['property_type']
                 : PropertyType::from($data['property_type']),
+            'estate_id'                         => $estateId,
+            'estate_phase_id'                   => $phaseId,
             'investment_model'                  => $investmentModel,
             'ownership_structure'               => isset($data['ownership_structure'])
                 ? ($data['ownership_structure'] instanceof OwnershipStructure
@@ -86,6 +94,13 @@ class CreatePropertyAction
             'min_investment_amount'             => $minInvestment,
             'max_investment_amount'             => isset($data['max_investment_amount']) ? (float) $data['max_investment_amount'] : null,
             'projected_tenure_months'           => isset($data['projected_tenure_months']) ? (int) $data['projected_tenure_months'] : null,
+            'land_size_sqm'                     => isset($data['land_size_sqm']) ? (float) $data['land_size_sqm'] : null,
+            'unit_size_sqm'                     => isset($data['unit_size_sqm']) ? (float) $data['unit_size_sqm'] : null,
+            'expected_roi_percent'              => isset($data['expected_roi_percent']) ? (float) $data['expected_roi_percent'] : null,
+            'supports_outright'                 => (bool) ($data['supports_outright'] ?? true),
+            'supports_instalments'              => (bool) ($data['supports_instalments'] ?? false),
+            'is_featured'                       => (bool) ($data['is_featured'] ?? false),
+            'popularity_score'                  => (int) ($data['popularity_score'] ?? 0),
             'location_address'                  => (string) $data['location_address'],
             'location_city'                     => (string) $data['location_city'],
             'location_state'                    => (string) $data['location_state'],
