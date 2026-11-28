@@ -520,6 +520,22 @@ const roleBadge = computed(() => {
                         </Link>
 
                         <Link
+                            :href="route('admin.enquiries.index')"
+                            :class="[
+                                route().current('admin.enquiries.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Property Enquiries' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Property Enquiries</span>
+                        </Link>
+
+                        <Link
                             :href="route('admin.payments.index')"
                             :class="[
                                 route().current('admin.payments.*')

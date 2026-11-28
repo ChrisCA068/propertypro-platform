@@ -346,3 +346,158 @@ it('supports transactional manual enquiry assignment with duplicate protection a
             ->where('assignedInspectionsCount', 0)
         );
 });
+
+it('matches Locality, LGA, and Country specificity levels and rejects multi-LGA locality conflicts without inference', function () {
+    $ng = Country::where('iso_code', 'NG')->firstOrFail();
+    $lagos = State::where('name', 'Lagos')->firstOrFail();
+    $fct = State::where('name', 'FCT')->firstOrFail();
+
+    $locality = Locality::where('state_id', $lagos->id)->whereHas('lgas')->with('lgas')->firstOrFail();
+    $primaryLga = $locality->lgas->first();
+    $otherLga = Lga::where('state_id', $lagos->id)->where('id', '!=', $primaryLga->id)->firstOrFail();
+
+    $territoryService = app(AgentTerritoryService::class);
+
+    // 1. Country-level match (specificity 1)
+    [$countryAgent, $countryProfile] = createEligibleAgent();
+    $territoryService->assign($countryProfile, ['country_id' => $ng->id], null, true);
+
+    $fctProperty = createGeoProperty(['country_id' => $ng->id, 'state_id' => $fct->id]);
+    $countryMatch = app(RegionalAgentMatcherService::class)->matchForProperty($fctProperty);
+    expect($countryMatch)->not->toBeNull()
+        ->and($countryMatch['user']->id)->toBe($countryAgent->id)
+        ->and($countryMatch['specificity'])->toBe(1);
+
+    // 2. LGA-level match (specificity 3) beats Country (1)
+    [$lgaAgent, $lgaProfile] = createEligibleAgent();
+    $territoryService->assign($lgaProfile, ['country_id' => $ng->id, 'state_id' => $lagos->id, 'lga_id' => $primaryLga->id], null, true);
+
+    $lgaProperty = createGeoProperty(['country_id' => $ng->id, 'state_id' => $lagos->id, 'lga_id' => $primaryLga->id]);
+    $lgaMatch = app(RegionalAgentMatcherService::class)->matchForProperty($lgaProperty);
+    expect($lgaMatch)->not->toBeNull()
+        ->and($lgaMatch['user']->id)->toBe($lgaAgent->id)
+        ->and($lgaMatch['specificity'])->toBe(3);
+
+    // 3. Locality-level match (specificity 4) beats LGA (3)
+    [$localityAgent, $localityProfile] = createEligibleAgent();
+    $territoryService->assign($localityProfile, [
+        'country_id'  => $ng->id,
+        'state_id'    => $lagos->id,
+        'lga_id'      => $primaryLga->id,
+        'locality_id' => $locality->id,
+    ], null, true);
+
+    $localityProperty = createGeoProperty([
+        'country_id'  => $ng->id,
+        'state_id'    => $lagos->id,
+        'lga_id'      => $primaryLga->id,
+        'locality_id' => $locality->id,
+    ]);
+    $localityMatch = app(RegionalAgentMatcherService::class)->matchForProperty($localityProperty);
+    expect($localityMatch)->not->toBeNull()
+        ->and($localityMatch['user']->id)->toBe($localityAgent->id)
+        ->and($localityMatch['specificity'])->toBe(4);
+
+    // 4. Multi-LGA conflict: link locality to a second LGA so it is a genuine multi-LGA locality;
+    //    property in same locality but different LGA must NOT match localityAgent (or infer LGA)
+    \Illuminate\Support\Facades\DB::table('locality_lga')->insertOrIgnore([
+        'locality_id' => $locality->id,
+        'lga_id'      => $otherLga->id,
+    ]);
+    $conflictProperty = createGeoProperty([
+        'country_id'  => $ng->id,
+        'state_id'    => $lagos->id,
+        'lga_id'      => $otherLga->id,
+        'locality_id' => $locality->id,
+    ]);
+    $conflictMatch = app(RegionalAgentMatcherService::class)->matchForProperty($conflictProperty);
+    expect($conflictMatch['user']->id)->toBe($countryAgent->id)
+        ->and($conflictMatch['specificity'])->toBe(1);
+});
+
+it('breaks ties across multiple territories for the same agent by lowest territory id', function () {
+    $ng = Country::where('iso_code', 'NG')->firstOrFail();
+    $lagos = State::where('name', 'Lagos')->firstOrFail();
+    $etiOsa = Lga::where('state_id', $lagos->id)->where('name', 'Eti-Osa')->firstOrFail();
+    $locality = Locality::where('state_id', $lagos->id)->whereHas('lgas', fn ($q) => $q->where('lgas.id', $etiOsa->id))->firstOrFail();
+
+    [$agent, $profile] = createEligibleAgent();
+    $territoryService = app(AgentTerritoryService::class);
+
+    // Two non-primary Locality-level territories for the same agent matching the same locality (one without lga_id, one with lga_id)
+    $firstTerritory = $territoryService->assign($profile, [
+        'country_id'  => $ng->id,
+        'state_id'    => $lagos->id,
+        'locality_id' => $locality->id,
+    ], null, false);
+
+    $secondTerritory = $territoryService->assign($profile, [
+        'country_id'  => $ng->id,
+        'state_id'    => $lagos->id,
+        'lga_id'      => $etiOsa->id,
+        'locality_id' => $locality->id,
+    ], null, false);
+
+    $property = createGeoProperty([
+        'country_id'  => $ng->id,
+        'state_id'    => $lagos->id,
+        'lga_id'      => $etiOsa->id,
+        'locality_id' => $locality->id,
+    ]);
+
+    $match = app(RegionalAgentMatcherService::class)->matchForProperty($property);
+    expect($match)->not->toBeNull()
+        ->and($match['territory']->id)->toBe(min($firstTerritory->id, $secondTerritory->id));
+});
+
+it('enforces admin-only authorization on enquiries and inspections and filters unassigned inspections', function () {
+    $ng = Country::where('iso_code', 'NG')->firstOrFail();
+    $lagos = State::where('name', 'Lagos')->firstOrFail();
+    $fct = State::where('name', 'FCT')->firstOrFail();
+
+    $admin = User::factory()->create(['account_status' => AccountStatus::ACTIVE, 'email_verified_at' => now()]);
+    $admin->assignRole('admin');
+
+    $investor = User::factory()->create(['account_status' => AccountStatus::ACTIVE, 'email_verified_at' => now()]);
+    $investor->assignRole('investor');
+
+    [$agent, $agentProfile] = createEligibleAgent();
+    app(AgentTerritoryService::class)->assign($agentProfile, ['country_id' => $ng->id, 'state_id' => $lagos->id], null, true);
+
+    $lagosProperty = createGeoProperty(['country_id' => $ng->id, 'state_id' => $lagos->id]);
+    $fctProperty = createGeoProperty(['country_id' => $ng->id, 'state_id' => $fct->id]);
+
+    $enquiry = app(SubmitPropertyEnquiryAction::class)->execute($fctProperty, [
+        'first_name' => 'Tunde',
+        'last_name'  => 'Bakare',
+        'email'      => 'tunde@example.com',
+        'message'    => 'Authorization test.',
+    ]);
+
+    // Both investor and agent receive 403 on all three admin routes
+    foreach ([$investor, $agent] as $nonAdmin) {
+        $this->actingAs($nonAdmin)->get(route('admin.enquiries.index'))->assertForbidden();
+        $this->actingAs($nonAdmin)->patch(route('admin.enquiries.assign', $enquiry->uuid), ['assigned_agent_id' => $agent->id])->assertForbidden();
+        $this->actingAs($nonAdmin)->get(route('admin.inspections.index'))->assertForbidden();
+    }
+
+    // Create 1 matched inspection (Lagos) and 1 unmatched inspection (FCT)
+    app(SchedulePropertyInspectionAction::class)->execute($lagosProperty, $investor, [
+        'inspection_date' => now()->addDays(2)->toDateString(),
+        'time_slot'       => '10:00 AM',
+    ]);
+    $unassignedInspection = app(SchedulePropertyInspectionAction::class)->execute($fctProperty, $investor, [
+        'inspection_date' => now()->addDays(3)->toDateString(),
+        'time_slot'       => '02:00 PM',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.inspections.index', ['assignment' => 'unassigned']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Inspections/Index')
+            ->has('inspections.data', 1)
+            ->where('inspections.data.0.id', $unassignedInspection->id)
+            ->where('inspections.data.0.assigned_guide_id', null)
+        );
+});

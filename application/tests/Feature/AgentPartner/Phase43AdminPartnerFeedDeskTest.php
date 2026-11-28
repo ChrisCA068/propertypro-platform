@@ -332,3 +332,52 @@ it('reconciles duplicate-import QueryException via bounded retry without retryin
         ->and($rejectedImport->status)->toBe(ImportItemStatus::REJECTED)
         ->and($rejectedImport->error_message)->not->toContain('SQLSTATE');
 });
+
+it('handles retry exhaustion on repeated duplicate-import QueryException safely without leaking SQL or creating duplicates', function () {
+    $admin = phase43Admin();
+    $partner = phase43Partner();
+    $feed = PartnerListingFeed::create([
+        'partner_id'  => $partner->id,
+        'name'        => 'Retry Exhaustion Feed',
+        'source_type' => FeedSourceType::JSON_PUSH,
+        'status'      => FeedStatus::ACTIVE,
+    ]);
+
+    PartnerListingImport::create([
+        'partner_listing_feed_id' => $feed->id,
+        'partner_id'              => $partner->id,
+        'external_listing_id'     => 'EXT-EXHAUST-1',
+        'property_id'             => null,
+        'payload_hash'            => hash('sha256', 'seed'),
+        'status'                  => ImportItemStatus::REJECTED,
+        'raw_payload'             => [],
+        'imported_at'             => now(),
+    ]);
+
+    $mockCreate = Mockery::mock(CreatePropertyAction::class);
+    $mockCreate->shouldReceive('execute')->twice()->andReturnUsing(function () {
+        $pdoEx = new PDOException('SQLSTATE[23000]: Integrity constraint violation: 19 UNIQUE constraint failed: partner_listing_imports.partner_id, partner_listing_imports.external_listing_id');
+        $pdoEx->errorInfo = ['23000', 19, 'UNIQUE constraint failed: partner_listing_imports.partner_id, partner_listing_imports.external_listing_id'];
+
+        throw new QueryException('sqlite', 'insert into partner_listing_imports', [], $pdoEx);
+    });
+
+    $service = new PartnerListingFeedIngestionService(
+        $mockCreate,
+        app(\App\Domains\Property\Actions\UpdatePropertyAction::class),
+        app(\App\Domains\Geography\Services\GeographyConsistencyValidator::class),
+    );
+
+    $summary = $service->ingest($feed, [phase43Item('EXT-EXHAUST-1')], $admin);
+    $import = PartnerListingImport::where('partner_id', $partner->id)
+        ->where('external_listing_id', 'EXT-EXHAUST-1')
+        ->firstOrFail();
+
+    expect($summary['rejected'])->toBe(1)
+        ->and($summary['imported'])->toBe(0)
+        ->and(Property::count())->toBe(0)
+        ->and(PartnerListingImport::count())->toBe(1)
+        ->and($import->status)->toBe(ImportItemStatus::REJECTED)
+        ->and($import->error_message)->toBe('Concurrent or conflicting import detected for external listing ID.')
+        ->and($import->error_message)->not->toContain('SQLSTATE');
+});
