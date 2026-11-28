@@ -2,6 +2,7 @@
 
 namespace App\Domains\Property\Actions;
 
+use App\Domains\Geography\Services\GeographyConsistencyValidator;
 use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
@@ -16,6 +17,11 @@ use Illuminate\Support\Facades\DB;
 
 class UpdatePropertyAction
 {
+    public function __construct(
+        private readonly ?GeographyConsistencyValidator $geographyValidator = null,
+    ) {
+    }
+
     /**
      * Update an existing property asset.
      *
@@ -65,6 +71,11 @@ class UpdatePropertyAction
             'location_city',
             'location_state',
             'location_country',
+            'country_id',
+            'state_id',
+            'lga_id',
+            'locality_id',
+            'district_id',
             'location_postal_code',
             'latitude',
             'longitude',
@@ -84,6 +95,19 @@ class UpdatePropertyAction
                 : $lockedProperty->estate_phase_id;
 
             EstatePhase::assertBelongsToEstate($targetEstateId, $targetPhaseId);
+
+            $geoKeys = ['country_id', 'state_id', 'lga_id', 'locality_id', 'district_id'];
+            $mergedGeo = [];
+            foreach ($geoKeys as $geoKey) {
+                if (array_key_exists($geoKey, $updateData)) {
+                    $val = $updateData[$geoKey];
+                    $updateData[$geoKey] = $val !== null && $val !== '' ? (int) $val : null;
+                    $mergedGeo[$geoKey] = $updateData[$geoKey];
+                } else {
+                    $mergedGeo[$geoKey] = $lockedProperty->{$geoKey};
+                }
+            }
+            ($this->geographyValidator ?? new GeographyConsistencyValidator())->validate($mergedGeo);
 
             // Normalize status enum or string
             $proposedStatusValue = $lockedProperty->status?->value;

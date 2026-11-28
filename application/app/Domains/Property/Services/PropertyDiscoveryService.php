@@ -47,7 +47,15 @@ class PropertyDiscoveryService
             })
             ->when($filters['estate_id'] ?? null, function (Builder $q, $estateId) {
                 $q->where('estate_id', $estateId);
-            })
+            });
+
+        foreach (['country_id', 'state_id', 'lga_id', 'locality_id', 'district_id'] as $geoColumn) {
+            if (! empty($filters[$geoColumn])) {
+                $query->where($geoColumn, (int) $filters[$geoColumn]);
+            }
+        }
+
+        $query
             ->when($filters['state'] ?? null, function (Builder $q, $state) {
                 $escaped = $this->escapeLike((string) $state);
                 $q->where('location_state', 'like', "%{$escaped}%");
