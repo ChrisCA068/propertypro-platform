@@ -34,6 +34,9 @@ use Throwable;
 class PartnerListingFeedIngestionService
 {
     public const MAX_BATCH_SIZE = 100;
+    public const MAX_DESCRIPTION_LENGTH = 10000;
+    public const MAX_FEATURES_COUNT = 50;
+    public const MAX_FEATURES_BYTES = 8192;
 
     private const ALLOWED_FIELDS = [
         'external_listing_id',
@@ -134,8 +137,26 @@ class PartnerListingFeedIngestionService
                 'lga_id'                => ['nullable', 'integer', 'exists:lgas,id'],
                 'locality_id'           => ['nullable', 'integer', 'exists:localities,id'],
                 'district_id'           => ['nullable', 'integer', 'exists:districts,id'],
-                'description'           => ['required', 'string'],
-                'features'              => ['nullable', 'array'],
+                'description'           => ['required', 'string', 'max:' . self::MAX_DESCRIPTION_LENGTH],
+                'features'              => [
+                    'nullable',
+                    'array',
+                    'max:' . self::MAX_FEATURES_COUNT,
+                    function (string $attribute, mixed $value, \Closure $fail): void {
+                        if (! is_array($value)) {
+                            return;
+                        }
+                        try {
+                            $encoded = json_encode($value, JSON_THROW_ON_ERROR);
+                        } catch (\JsonException) {
+                            $fail('The features payload must be valid JSON-serializable data.');
+                            return;
+                        }
+                        if (strlen($encoded) > self::MAX_FEATURES_BYTES) {
+                            $fail('The features payload exceeds the maximum allowed size of ' . self::MAX_FEATURES_BYTES . ' bytes.');
+                        }
+                    },
+                ],
             ])->validate();
 
             $geoIds = [];
@@ -164,79 +185,123 @@ class PartnerListingFeedIngestionService
         unset($propertyData['external_listing_id']);
 
         try {
-            return DB::transaction(function () use ($feed, $externalId, $payloadHash, $propertyData, $allowlisted, $actor): ImportItemStatus {
-                $existing = PartnerListingImport::where('partner_id', $feed->partner_id)
-                    ->where('external_listing_id', $externalId)
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($existing !== null && $existing->payload_hash === $payloadHash && $existing->property_id !== null) {
-                    $existing->update([
-                        'partner_listing_feed_id' => $feed->id,
-                        'status'                  => ImportItemStatus::SKIPPED_UNCHANGED,
-                        'error_message'           => null,
-                        'imported_at'             => now(),
-                    ]);
-
-                    return ImportItemStatus::SKIPPED_UNCHANGED;
-                }
-
-                if ($existing !== null && $existing->property_id !== null) {
-                    $property = Property::whereKey($existing->property_id)->lockForUpdate()->first();
-
-                    if ($property !== null && $property->status !== PropertyStatus::DRAFT) {
-                        $existing->update([
-                            'partner_listing_feed_id' => $feed->id,
-                            'status'                  => ImportItemStatus::REJECTED,
-                            'error_message'           => 'Imported property has progressed beyond draft and cannot be overwritten by feed ingestion.',
-                            'raw_payload'             => $allowlisted,
-                        ]);
-
-                        return ImportItemStatus::REJECTED;
-                    }
-
-                    if ($property !== null) {
-                        $this->updatePropertyAction->execute($property, $propertyData);
-                        $existing->update([
-                            'partner_listing_feed_id' => $feed->id,
-                            'payload_hash'            => $payloadHash,
-                            'status'                  => ImportItemStatus::UPDATED,
-                            'error_message'           => null,
-                            'raw_payload'             => $allowlisted,
-                            'imported_at'             => now(),
-                        ]);
-
-                        return ImportItemStatus::UPDATED;
-                    }
-                }
-
-                $createdProperty = $this->createPropertyAction->execute($propertyData, $actor);
-
-                PartnerListingImport::updateOrCreate(
-                    [
-                        'partner_id'          => $feed->partner_id,
-                        'external_listing_id' => $externalId,
-                    ],
-                    [
-                        'partner_listing_feed_id' => $feed->id,
-                        'property_id'             => $createdProperty->id,
-                        'payload_hash'            => $payloadHash,
-                        'status'                  => ImportItemStatus::IMPORTED,
-                        'error_message'           => null,
-                        'raw_payload'             => $allowlisted,
-                        'imported_at'             => now(),
-                    ]
-                );
-
-                return ImportItemStatus::IMPORTED;
-            });
+            return $this->executeItemTransaction($feed, $externalId, $payloadHash, $propertyData, $allowlisted, $actor);
         } catch (InvalidGeographyHierarchyException|CurrencyMismatchException|PlotInventoryException $e) {
             return $this->recordRejection($feed, $allowlisted, $e->getMessage(), $externalId, $payloadHash);
-        } catch (QueryException) {
-            return $this->recordRejection($feed, $allowlisted, 'Concurrent or conflicting import detected for external listing ID.', $externalId, $payloadHash);
+        } catch (QueryException $e) {
+            if ($this->isDuplicateImportConflict($e) && PartnerListingImport::where('partner_id', $feed->partner_id)->where('external_listing_id', $externalId)->exists()) {
+                try {
+                    return $this->executeItemTransaction($feed, $externalId, $payloadHash, $propertyData, $allowlisted, $actor);
+                } catch (InvalidGeographyHierarchyException|CurrencyMismatchException|PlotInventoryException $retryEx) {
+                    return $this->recordRejection($feed, $allowlisted, $retryEx->getMessage(), $externalId, $payloadHash);
+                } catch (QueryException) {
+                    return $this->recordRejection($feed, $allowlisted, 'Concurrent or conflicting import detected for external listing ID.', $externalId, $payloadHash);
+                } catch (Throwable) {
+                    return $this->recordRejection($feed, $allowlisted, 'Listing item could not be imported due to an internal validation failure.', $externalId, $payloadHash);
+                }
+            }
+
+            return $this->recordRejection($feed, $allowlisted, 'Listing item could not be imported due to a database constraint failure.', $externalId, $payloadHash);
         } catch (Throwable) {
             return $this->recordRejection($feed, $allowlisted, 'Listing item could not be imported due to an internal validation failure.', $externalId, $payloadHash);
         }
+    }
+
+    private function executeItemTransaction(
+        PartnerListingFeed $feed,
+        string $externalId,
+        string $payloadHash,
+        array $propertyData,
+        array $allowlisted,
+        User $actor,
+    ): ImportItemStatus {
+        return DB::transaction(function () use ($feed, $externalId, $payloadHash, $propertyData, $allowlisted, $actor): ImportItemStatus {
+            $existing = PartnerListingImport::where('partner_id', $feed->partner_id)
+                ->where('external_listing_id', $externalId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing !== null && $existing->payload_hash === $payloadHash && $existing->property_id !== null) {
+                $existing->update([
+                    'partner_listing_feed_id' => $feed->id,
+                    'status'                  => ImportItemStatus::SKIPPED_UNCHANGED,
+                    'error_message'           => null,
+                    'imported_at'             => now(),
+                ]);
+
+                return ImportItemStatus::SKIPPED_UNCHANGED;
+            }
+
+            if ($existing !== null && $existing->property_id !== null) {
+                $property = Property::whereKey($existing->property_id)->lockForUpdate()->first();
+
+                if ($property !== null && $property->status !== PropertyStatus::DRAFT) {
+                    $existing->update([
+                        'partner_listing_feed_id' => $feed->id,
+                        'status'                  => ImportItemStatus::REJECTED,
+                        'error_message'           => 'Imported property has progressed beyond draft and cannot be overwritten by feed ingestion.',
+                        'raw_payload'             => $allowlisted,
+                    ]);
+
+                    return ImportItemStatus::REJECTED;
+                }
+
+                if ($property !== null) {
+                    $this->updatePropertyAction->execute($property, $propertyData);
+                    $existing->update([
+                        'partner_listing_feed_id' => $feed->id,
+                        'payload_hash'            => $payloadHash,
+                        'status'                  => ImportItemStatus::UPDATED,
+                        'error_message'           => null,
+                        'raw_payload'             => $allowlisted,
+                        'imported_at'             => now(),
+                    ]);
+
+                    return ImportItemStatus::UPDATED;
+                }
+            }
+
+            $createdProperty = $this->createPropertyAction->execute($propertyData, $actor);
+
+            PartnerListingImport::updateOrCreate(
+                [
+                    'partner_id'          => $feed->partner_id,
+                    'external_listing_id' => $externalId,
+                ],
+                [
+                    'partner_listing_feed_id' => $feed->id,
+                    'property_id'             => $createdProperty->id,
+                    'payload_hash'            => $payloadHash,
+                    'status'                  => ImportItemStatus::IMPORTED,
+                    'error_message'           => null,
+                    'raw_payload'             => $allowlisted,
+                    'imported_at'             => now(),
+                ]
+            );
+
+            return ImportItemStatus::IMPORTED;
+        });
+    }
+
+    private function isDuplicateImportConflict(QueryException $e): bool
+    {
+        $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+        if ($sqlState !== '23000') {
+            return false;
+        }
+
+        $driverCode = $e->errorInfo[1] ?? null;
+        $message = $e->getMessage();
+
+        if ($driverCode === 1062 && str_contains($message, 'uq_partner_listing_imports_partner_ext')) {
+            return true;
+        }
+
+        if ($driverCode === 19 && str_contains($message, 'UNIQUE constraint failed: partner_listing_imports.partner_id, partner_listing_imports.external_listing_id')) {
+            return true;
+        }
+
+        return false;
     }
 
     private function recordRejection(

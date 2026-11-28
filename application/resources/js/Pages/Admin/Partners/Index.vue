@@ -3,7 +3,7 @@ import FlashBanner from '@/Components/FlashBanner.vue';
 import InputError from '@/Components/InputError.vue';
 import Modal from '@/Components/Modal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Building2, CheckCircle2, Users } from 'lucide-vue-next';
 import { ref } from 'vue';
 
@@ -150,6 +150,10 @@ const submitFeed = () => {
         },
     });
 };
+
+const updateFeedStatus = (partner, feed, status) => {
+    router.patch(route('admin.partners.feeds.status', [partner.id, feed.id]), { status }, { preserveScroll: true });
+};
 </script>
 
 <template>
@@ -246,6 +250,7 @@ const submitFeed = () => {
                             <th class="px-4 py-3">Geography</th>
                             <th class="px-4 py-3">Status</th>
                             <th class="px-4 py-3">Members</th>
+                            <th class="px-4 py-3">Listing Feeds</th>
                             <th class="px-4 py-3 text-right">Actions</th>
                         </tr>
                     </thead>
@@ -263,6 +268,30 @@ const submitFeed = () => {
                                         {{ m.name }} ({{ m.role }})
                                         <button type="button" @click="removeMember(p, m)" class="text-rose-600 ml-1 font-bold">&times;</button>
                                     </span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <div v-if="!p.feeds || p.feeds.length === 0" class="text-slate-400">—</div>
+                                <div v-else class="space-y-1.5">
+                                    <div v-for="f in p.feeds" :key="f.id" class="p-2 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold text-slate-800">{{ f.name }} <span class="font-normal text-slate-500">({{ f.source_type }})</span></span>
+                                            <span class="uppercase font-bold text-[10px] px-1.5 py-0.5 rounded" :class="f.status === 'active' ? 'bg-emerald-100 text-emerald-700' : (f.status === 'paused' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700')">{{ f.status }}</span>
+                                        </div>
+                                        <div class="text-[10px] text-slate-500 flex flex-wrap gap-x-2">
+                                            <span>Imp: {{ f.counts.imported }}</span>
+                                            <span>Upd: {{ f.counts.updated }}</span>
+                                            <span>Skip: {{ f.counts.skipped_unchanged }}</span>
+                                            <span :class="f.counts.rejected > 0 ? 'text-rose-600 font-bold' : ''">Rej: {{ f.counts.rejected }}</span>
+                                            <span v-if="f.last_ingested_at">· {{ f.last_ingested_at }}</span>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                                            <button v-if="f.status !== 'active'" type="button" @click="updateFeedStatus(p, f, 'active')" class="text-emerald-600 font-bold hover:underline">Activate</button>
+                                            <button v-if="f.status !== 'paused'" type="button" @click="updateFeedStatus(p, f, 'paused')" class="text-amber-600 font-bold hover:underline">Pause</button>
+                                            <button v-if="f.status !== 'disabled'" type="button" @click="updateFeedStatus(p, f, 'disabled')" class="text-rose-600 font-bold hover:underline">Disable</button>
+                                            <Link :href="route('admin.partners.feeds.imports', [p.id, f.id])" class="text-indigo-600 font-bold hover:underline">Review Imports</Link>
+                                        </div>
+                                    </div>
                                 </div>
                             </td>
                             <td class="px-4 py-3 text-right space-x-2">

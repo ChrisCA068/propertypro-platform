@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Geography\Exceptions\InvalidGeographyHierarchyException;
 use App\Domains\Geography\Models\Country;
+use App\Domains\Partner\Enums\ImportItemStatus;
 use App\Domains\Partner\Enums\PartnerMemberRole;
 use App\Domains\Partner\Enums\PartnerMemberStatus;
 use App\Domains\Partner\Enums\PartnerType;
 use App\Domains\Partner\Enums\PartnerVerificationStatus;
 use App\Domains\Partner\Models\Partner;
+use App\Domains\Partner\Models\PartnerListingFeed;
 use App\Domains\Partner\Models\PartnerUser;
 use App\Domains\Partner\Services\PartnerVerificationService;
 use App\Http\Controllers\Controller;
@@ -56,6 +58,15 @@ class AdminPartnerController extends Controller
                 'locality:id,name',
                 'district:id,name',
                 'memberships.user:id,name,email',
+                'listingFeeds' => fn ($query) => $query
+                    ->select(['id', 'uuid', 'partner_id', 'name', 'source_type', 'status', 'last_ingested_at'])
+                    ->withCount([
+                        'imports as imported_count' => fn ($q) => $q->where('status', ImportItemStatus::IMPORTED),
+                        'imports as updated_count'  => fn ($q) => $q->where('status', ImportItemStatus::UPDATED),
+                        'imports as skipped_count'  => fn ($q) => $q->where('status', ImportItemStatus::SKIPPED_UNCHANGED),
+                        'imports as rejected_count' => fn ($q) => $q->where('status', ImportItemStatus::REJECTED),
+                    ])
+                    ->orderByDesc('id'),
             ])
             ->orderByDesc('id')
             ->get()
@@ -89,6 +100,20 @@ class AdminPartnerController extends Controller
                     'email'  => $m->user?->email,
                     'role'   => $m->role->value,
                     'status' => $m->status->value,
+                ])->values()->all(),
+                'feeds'               => $p->listingFeeds->map(fn (PartnerListingFeed $f) => [
+                    'id'               => $f->id,
+                    'uuid'             => $f->uuidString(),
+                    'name'             => $f->name,
+                    'source_type'      => $f->source_type->value,
+                    'status'           => $f->status->value,
+                    'last_ingested_at' => $f->last_ingested_at?->toDayDateTimeString(),
+                    'counts'           => [
+                        'imported'          => (int) $f->imported_count,
+                        'updated'           => (int) $f->updated_count,
+                        'skipped_unchanged' => (int) $f->skipped_count,
+                        'rejected'          => (int) $f->rejected_count,
+                    ],
                 ])->values()->all(),
             ]);
 

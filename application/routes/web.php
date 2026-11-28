@@ -175,6 +175,7 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         Route::delete('/{partner}/members/{membership}', [AdminPartnerController::class, 'removeMember'])->name('members.destroy');
 
         Route::post('/{partner}/feeds', [AdminPartnerFeedController::class, 'store'])->name('feeds.store');
+        Route::get('/{partner}/feeds/{feed}/imports', [AdminPartnerFeedController::class, 'imports'])->name('feeds.imports');
         Route::patch('/{partner}/feeds/{feed}/status', [AdminPartnerFeedController::class, 'updateStatus'])->name('feeds.status');
         Route::post('/{partner}/feeds/{feed}/ingest', [AdminPartnerFeedController::class, 'ingest'])->name('feeds.ingest');
     });

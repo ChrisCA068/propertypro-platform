@@ -5,13 +5,17 @@ namespace App\Http\Controllers\Admin;
 use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Partner\Enums\FeedSourceType;
 use App\Domains\Partner\Enums\FeedStatus;
+use App\Domains\Partner\Enums\ImportItemStatus;
 use App\Domains\Partner\Models\Partner;
 use App\Domains\Partner\Models\PartnerListingFeed;
+use App\Domains\Partner\Models\PartnerListingImport;
 use App\Domains\Partner\Services\PartnerListingFeedIngestionService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 use InvalidArgumentException;
 
 class AdminPartnerFeedController extends Controller
@@ -19,6 +23,76 @@ class AdminPartnerFeedController extends Controller
     public function __construct(
         private readonly PartnerListingFeedIngestionService $ingestionService,
     ) {}
+
+    public function imports(Request $request, Partner $partner, PartnerListingFeed $feed): Response
+    {
+        abort_if($feed->partner_id !== $partner->id, 404);
+
+        $statusFilter = $request->string('status')->toString();
+        $search = trim($request->string('search')->toString());
+        $validStatuses = array_column(ImportItemStatus::cases(), 'value');
+
+        $query = PartnerListingImport::query()
+            ->where('partner_listing_feed_id', $feed->id)
+            ->where('partner_id', $partner->id)
+            ->with('property:id,uuid,title,status')
+            ->orderByDesc('id');
+
+        if ($statusFilter !== '' && $statusFilter !== 'all' && in_array($statusFilter, $validStatuses, true)) {
+            $query->where('status', $statusFilter);
+        } else {
+            $statusFilter = 'all';
+        }
+
+        if ($search !== '') {
+            $query->where('external_listing_id', 'like', '%' . $search . '%');
+        }
+
+        $imports = $query->paginate(15)->withQueryString()->through(fn (PartnerListingImport $item) => [
+            'id'                  => $item->id,
+            'external_listing_id' => $item->external_listing_id,
+            'status'              => $item->status->value,
+            'error_message'       => $item->error_message,
+            'payload_hash'        => substr((string) $item->payload_hash, 0, 12),
+            'imported_at'         => $item->imported_at?->toDayDateTimeString(),
+            'updated_at'          => $item->updated_at?->toDayDateTimeString(),
+            'property'            => $item->property ? [
+                'uuid'   => $item->property->uuid,
+                'title'  => $item->property->title,
+                'status' => $item->property->status->value,
+            ] : null,
+        ]);
+
+        $counts = [
+            'imported'          => $feed->imports()->where('status', ImportItemStatus::IMPORTED)->count(),
+            'updated'           => $feed->imports()->where('status', ImportItemStatus::UPDATED)->count(),
+            'skipped_unchanged' => $feed->imports()->where('status', ImportItemStatus::SKIPPED_UNCHANGED)->count(),
+            'rejected'          => $feed->imports()->where('status', ImportItemStatus::REJECTED)->count(),
+        ];
+
+        return Inertia::render('Admin/Partners/FeedImports', [
+            'partner' => [
+                'id'                  => $partner->id,
+                'name'                => $partner->name,
+                'verification_status' => $partner->verification_status->value,
+            ],
+            'feed' => [
+                'id'               => $feed->id,
+                'uuid'             => $feed->uuidString(),
+                'name'             => $feed->name,
+                'source_type'      => $feed->source_type->value,
+                'status'           => $feed->status->value,
+                'last_ingested_at' => $feed->last_ingested_at?->toDayDateTimeString(),
+                'counts'           => $counts,
+            ],
+            'imports'  => $imports,
+            'filters'  => [
+                'status' => $statusFilter,
+                'search' => $search,
+            ],
+            'statuses' => $validStatuses,
+        ]);
+    }
 
     public function store(Request $request, Partner $partner): RedirectResponse
     {
