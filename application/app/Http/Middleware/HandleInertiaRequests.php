@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Domains\Partner\Enums\PartnerMemberStatus;
 use App\Domains\Partner\Enums\PartnerVerificationStatus;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -57,6 +58,21 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'activeRole'     => $activeRole,
                 'availableRoles' => array_values(array_intersect(['investor', 'agent'], $roles)),
+                'notifications'  => $user ? [
+                    'unread_count' => $user->unreadNotifications()->count(),
+                    'recent'       => $user->notifications()
+                        ->latest()
+                        ->take(5)
+                        ->get()
+                        ->map(fn (DatabaseNotification $n) => [
+                            'id'         => $n->id,
+                            'data'       => $n->data,
+                            'read_at'    => $n->read_at?->toIso8601String(),
+                            'created_at' => $n->created_at?->diffForHumans(),
+                        ])
+                        ->values()
+                        ->all(),
+                ] : ['unread_count' => 0, 'recent' => []],
                 'user' => $user ? [
                     'id'                  => $user->id,
                     'uuid'                => $user->uuid,

@@ -707,6 +707,76 @@ const roleBadge = computed(() => {
                             <span>Reporting: <span class="font-bold text-slate-900">NGN (₦)</span></span>
                         </div>
 
+                        <!-- In-App Notification Bell Dropdown -->
+                        <div class="relative">
+                            <Dropdown align="right" width="80">
+                                <template #trigger>
+                                    <button
+                                        type="button"
+                                        aria-label="Notifications"
+                                        class="relative p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    >
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                        </svg>
+                                        <span
+                                            v-if="($page.props.auth.notifications?.unread_count || 0) > 0"
+                                            class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white bg-rose-600 rounded-full"
+                                        >
+                                            {{ $page.props.auth.notifications.unread_count > 99 ? '99+' : $page.props.auth.notifications.unread_count }}
+                                        </span>
+                                    </button>
+                                </template>
+
+                                <template #content>
+                                    <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                                        <span class="text-xs font-bold text-slate-800">Notifications</span>
+                                        <button
+                                            v-if="($page.props.auth.notifications?.unread_count || 0) > 0"
+                                            type="button"
+                                            @click="router.post(route('notifications.read_all'), {}, { preserveScroll: true })"
+                                            class="text-[11px] font-bold text-blue-600 hover:underline"
+                                        >
+                                            Mark all read
+                                        </button>
+                                    </div>
+                                    <div v-if="!$page.props.auth.notifications?.recent?.length" class="px-4 py-6 text-center text-xs text-slate-400">
+                                        No notifications yet.
+                                    </div>
+                                    <div v-else class="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                                        <div
+                                            v-for="n in $page.props.auth.notifications.recent"
+                                            :key="n.id"
+                                            class="px-4 py-3 text-xs hover:bg-slate-50 transition"
+                                            :class="!n.read_at ? 'bg-blue-50/40' : ''"
+                                        >
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div class="font-bold text-slate-900">{{ n.data?.title }}</div>
+                                                <span v-if="!n.read_at" class="mt-1 h-2 w-2 rounded-full bg-blue-600 shrink-0" />
+                                            </div>
+                                            <p class="text-[11px] text-slate-600 mt-0.5">{{ n.data?.message }}</p>
+                                            <div class="mt-1.5 flex items-center justify-between text-[10px] text-slate-400">
+                                                <span>{{ n.created_at }}</span>
+                                                <button
+                                                    v-if="!n.read_at"
+                                                    type="button"
+                                                    @click="router.patch(route('notifications.read', n.id), {}, { preserveScroll: true })"
+                                                    class="font-bold text-blue-600 hover:underline"
+                                                >
+                                                    Mark read
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="px-4 py-2 border-t border-slate-100 bg-slate-50/50 text-center">
+                                        <Link :href="route('notifications.index')" class="text-xs font-bold text-blue-600 hover:underline">
+                                            View all notifications
+                                        </Link>
+                                    </div>
+                                </template>
+                            </Dropdown>
+                        </div>
+
                         <!-- User Profile Dropdown -->
                         <div class="relative">
                             <Dropdown align="right" width="56">

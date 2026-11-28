@@ -10,6 +10,8 @@ use App\Domains\Property\Exceptions\InvalidInspectionBookingException;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyInspection;
 use App\Models\User;
+use App\Notifications\PlatformAlertNotification;
+use App\Support\SafeNotificationDispatcher;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -104,6 +106,21 @@ class SchedulePropertyInspectionAction
                     'user_agent'  => request()?->userAgent(),
                     'created_at'  => now(),
                 ]);
+
+                if ($assignedGuideId !== null) {
+                    $guideUser = User::find($assignedGuideId);
+                    if ($guideUser !== null) {
+                        app(SafeNotificationDispatcher::class)->sendUnique($guideUser, new PlatformAlertNotification(
+                            title: 'New Site Inspection Assigned',
+                            message: "A site inspection for {$property->title} on {$date->toDateString()} ({$timeSlot}) has been assigned to you.",
+                            category: 'inspection',
+                            actionUrl: route('agent.dashboard'),
+                            dedupKey: "inspection:{$inspection->id}:guide:{$assignedGuideId}",
+                            entityType: PropertyInspection::class,
+                            entityId: $inspection->id,
+                        ));
+                    }
+                }
 
                 return $inspection;
             });

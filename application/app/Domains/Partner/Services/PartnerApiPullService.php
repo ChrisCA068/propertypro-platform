@@ -9,6 +9,8 @@ use App\Domains\Partner\Enums\FeedStatus;
 use App\Domains\Partner\Enums\PartnerVerificationStatus;
 use App\Domains\Partner\Models\PartnerListingFeed;
 use App\Models\User;
+use App\Notifications\PlatformAlertNotification;
+use App\Support\SafeNotificationDispatcher;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use JsonException;
@@ -320,5 +322,18 @@ class PartnerApiPullService
             'user_agent'  => request()?->userAgent(),
             'created_at'  => now(),
         ]);
+
+        app(SafeNotificationDispatcher::class)->sendToPermissionAdmins(
+            'manage_partners',
+            new PlatformAlertNotification(
+                title: 'API Pull Synchronization Failed',
+                message: "API pull sync failed for feed [{$feed->name}]: {$truncated}",
+                category: 'api_pull',
+                actionUrl: route('admin.partners.index'),
+                dedupKey: "feed:{$feed->id}:api_fail:" . hash('sha256', $truncated) . ':' . date('Y-m-d-H'),
+                entityType: PartnerListingFeed::class,
+                entityId: $feed->id,
+            )
+        );
     }
 }

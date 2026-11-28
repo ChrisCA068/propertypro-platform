@@ -28,6 +28,7 @@ use App\Http\Controllers\Investor\InvestorPortfolioController;
 use App\Http\Controllers\Kyc\KycDocumentController;
 use App\Http\Controllers\Kyc\UserKycController;
 use App\Http\Controllers\LegalOwnershipController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Partner\PartnerPortalController;
 use App\Http\Controllers\Payment\OfflinePaymentController;
 use App\Http\Controllers\Payment\PaystackPaymentController;
@@ -110,6 +111,10 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/favourites', [PropertyDiscoveryController::class, 'favourites'])->name('favourites.index');
     Route::post('/properties/{property:slug}/favourite', [PropertyDiscoveryController::class, 'toggleFavourite'])->name('properties.favourite.toggle');
     Route::patch('/properties/{property:slug}/favourite/alert', [PropertyDiscoveryController::class, 'updateFavouriteAlert'])->name('properties.favourite.alert');
+
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read_all');
 });
 
 // Investor Site Inspections (Requires Active & Verified Account)
@@ -198,10 +203,10 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
     });
 
     // KYC & Onboarding Compliance Desk
-    Route::middleware('permission:review_kyc')->group(function () {
-        Route::get('/kyc', [AdminKycController::class, 'index'])->name('admin.kyc.index');
-        Route::patch('/kyc/{kycProfile}', [AdminKycController::class, 'update'])->name('admin.kyc.update');
-    });
+Route::middleware('permission:review_kyc')->group(function () {
+    Route::get('/kyc', [AdminKycController::class, 'index'])->name('admin.kyc.index');
+    Route::patch('/kyc/{kycProfile}', [AdminKycController::class, 'update'])->name('admin.kyc.update');
+});
 
     Route::middleware('role:super_admin')->group(function () {
         Route::post('/kyc/requirements', [AdminKycController::class, 'updateRequirements'])->name('admin.kyc.requirements');

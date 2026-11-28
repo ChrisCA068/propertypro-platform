@@ -9,6 +9,8 @@ use App\Domains\KYC\Enums\KycStatus;
 use App\Domains\KYC\Models\KycProfile;
 use App\Domains\KYC\Models\KycRequirementConfig;
 use App\Http\Controllers\Controller;
+use App\Notifications\PlatformAlertNotification;
+use App\Support\SafeNotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
@@ -109,6 +111,19 @@ class AdminKycController extends Controller
         }
 
         $this->reviewKycAction->execute($kycProfile, $newStatus, $request->user(), $validated['reviewer_notes'] ?? null);
+
+        $kycUser = $kycProfile->user;
+        if ($kycUser !== null) {
+            app(SafeNotificationDispatcher::class)->sendUnique($kycUser, new PlatformAlertNotification(
+                title: 'KYC Submission Reviewed',
+                message: "Your KYC verification status has been updated to {$newStatus->label()}.",
+                category: 'kyc',
+                actionUrl: route('kyc.index'),
+                dedupKey: "kyc:{$kycProfile->id}:status:{$newStatus->value}:" . now()->timestamp,
+                entityType: KycProfile::class,
+                entityId: $kycProfile->id,
+            ));
+        }
 
         return back()->with('success', "KYC submission updated to {$newStatus->label()}.");
     }

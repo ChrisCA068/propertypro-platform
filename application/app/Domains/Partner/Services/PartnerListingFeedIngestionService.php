@@ -19,6 +19,8 @@ use App\Domains\Property\Enums\PropertyType;
 use App\Domains\Property\Exceptions\PlotInventoryException;
 use App\Domains\Property\Models\Property;
 use App\Models\User;
+use App\Notifications\PlatformAlertNotification;
+use App\Support\SafeNotificationDispatcher;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -242,6 +244,19 @@ class PartnerListingFeedIngestionService
                         'error_message'           => 'Imported property has progressed beyond draft and cannot be overwritten by feed ingestion.',
                         'raw_payload'             => $allowlisted,
                     ]);
+
+                    app(SafeNotificationDispatcher::class)->sendToPermissionAdmins(
+                        'manage_partners',
+                        new PlatformAlertNotification(
+                            title: 'Partner Feed Import Quarantined',
+                            message: "Feed [{$feed->name}] quarantined an update for external listing {$externalId} because the property has progressed beyond draft.",
+                            category: 'partner_feed',
+                            actionUrl: route('admin.partners.feeds.imports', [$feed->partner_id, $feed->id]),
+                            dedupKey: "feed:{$feed->id}:quarantine:{$externalId}:{$payloadHash}",
+                            entityType: PartnerListingFeed::class,
+                            entityId: $feed->id,
+                        )
+                    );
 
                     return ImportItemStatus::REJECTED;
                 }

@@ -10,6 +10,8 @@ use App\Domains\Property\Enums\EnquiryStatus;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyEnquiry;
 use App\Models\User;
+use App\Notifications\PlatformAlertNotification;
+use App\Support\SafeNotificationDispatcher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -139,6 +141,21 @@ class SubmitPropertyEnquiryAction
                     'user_agent'  => $ua,
                     'created_at'  => now(),
                 ]);
+            }
+
+            if ($assignedAgentId !== null) {
+                $agentUser = User::find($assignedAgentId);
+                if ($agentUser !== null) {
+                    app(SafeNotificationDispatcher::class)->sendUnique($agentUser, new PlatformAlertNotification(
+                        title: 'New Property Enquiry Assigned',
+                        message: "A new enquiry for {$property->title} has been assigned to you.",
+                        category: 'enquiry',
+                        actionUrl: route('agent.dashboard'),
+                        dedupKey: "enquiry:{$enquiry->id}:agent:{$assignedAgentId}",
+                        entityType: PropertyEnquiry::class,
+                        entityId: $enquiry->id,
+                    ));
+                }
             }
 
             return $enquiry;

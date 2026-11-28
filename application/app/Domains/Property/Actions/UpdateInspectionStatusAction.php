@@ -7,6 +7,8 @@ use App\Domains\Property\Enums\InspectionStatus;
 use App\Domains\Property\Exceptions\InvalidInspectionStatusTransitionException;
 use App\Domains\Property\Models\PropertyInspection;
 use App\Models\User;
+use App\Notifications\PlatformAlertNotification;
+use App\Support\SafeNotificationDispatcher;
 use Illuminate\Support\Facades\DB;
 
 class UpdateInspectionStatusAction
@@ -94,6 +96,20 @@ class UpdateInspectionStatusAction
                 'user_agent'  => request()?->userAgent(),
                 'created_at'  => now(),
             ]);
+
+            $investor = $fresh->user;
+            if ($investor !== null) {
+                $propertyTitle = $fresh->property?->title ?? 'your property';
+                app(SafeNotificationDispatcher::class)->sendUnique($investor, new PlatformAlertNotification(
+                    title: 'Inspection Status Updated',
+                    message: "Your site inspection for {$propertyTitle} is now {$status->label()}.",
+                    category: 'inspection',
+                    actionUrl: route('investor.inspections.index'),
+                    dedupKey: "inspection:{$fresh->id}:status:{$status->value}:" . ($fresh->updated_at?->timestamp ?? 0),
+                    entityType: PropertyInspection::class,
+                    entityId: $fresh->id,
+                ));
+            }
 
             return $fresh;
         });

@@ -13,6 +13,8 @@ use App\Domains\RentalYield\Exceptions\InvalidRentalDistributionException;
 use App\Domains\RentalYield\Models\PropertyRentalDistribution;
 use App\Domains\RentalYield\Models\PropertyRentalSettlement;
 use App\Models\User;
+use App\Notifications\PlatformAlertNotification;
+use App\Support\SafeNotificationDispatcher;
 use Illuminate\Support\Facades\DB;
 
 class ApproveAndExecuteRentalDistributionAction
@@ -157,6 +159,26 @@ class ApproveAndExecuteRentalDistributionAction
                 'user_agent'  => request()?->userAgent(),
                 'created_at'  => now(),
             ]);
+
+            $dispatcher = app(SafeNotificationDispatcher::class);
+            $notifiedUsers = [];
+            foreach ($settlements as $settlement) {
+                $investorUser = $settlement->user ?? User::find($settlement->user_id);
+                if ($investorUser === null || isset($notifiedUsers[$investorUser->id])) {
+                    continue;
+                }
+                $notifiedUsers[$investorUser->id] = true;
+
+                $dispatcher->sendUnique($investorUser, new PlatformAlertNotification(
+                    title: 'Dividend Distributed',
+                    message: "A rental dividend for {$property->title} ({$periodString}) has been credited to your wallet.",
+                    category: 'dividend',
+                    actionUrl: route('investor.dividends.index'),
+                    dedupKey: "distribution:{$lockedDistribution->id}:user:{$investorUser->id}",
+                    entityType: PropertyRentalDistribution::class,
+                    entityId: $lockedDistribution->id,
+                ));
+            }
 
             return $lockedDistribution->fresh(['settlements.user', 'settlements.ownershipRecord', 'property', 'approvedBy']);
         });
