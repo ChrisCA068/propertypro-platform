@@ -127,6 +127,29 @@ const submitMember = () => {
 const removeMember = (partner, membership) => {
     router.delete(route('admin.partners.members.destroy', [partner.id, membership.id]), { preserveScroll: true });
 };
+
+const feedModalPartner = ref(null);
+const feedForm = useForm({
+    name: '',
+    source_type: 'json_push',
+});
+
+const openFeedModal = (partner) => {
+    feedModalPartner.value = partner;
+    feedForm.reset();
+    feedForm.clearErrors();
+};
+
+const submitFeed = () => {
+    if (!feedModalPartner.value) return;
+    feedForm.post(route('admin.partners.feeds.store', feedModalPartner.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            feedModalPartner.value = null;
+            feedForm.reset();
+        },
+    });
+};
 </script>
 
 <template>
@@ -148,8 +171,8 @@ const removeMember = (partner, membership) => {
         <div class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <FlashBanner />
 
-            <div v-if="$page.props.errors?.geography || $page.props.errors?.partner || $page.props.errors?.membership" class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold">
-                {{ $page.props.errors.geography || $page.props.errors.partner || $page.props.errors.membership }}
+            <div v-if="$page.props.errors?.geography || $page.props.errors?.partner || $page.props.errors?.membership || $page.props.errors?.feed" class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold">
+                {{ $page.props.errors.geography || $page.props.errors.partner || $page.props.errors.membership || $page.props.errors.feed }}
             </div>
 
             <!-- Register Partner -->
@@ -250,6 +273,9 @@ const removeMember = (partner, membership) => {
                                 <button type="button" @click="openMembersModal(p)" class="text-blue-600 font-bold hover:underline inline-flex items-center gap-1">
                                     <Users class="h-3 w-3" /> Add Member
                                 </button>
+                                <button type="button" @click="openFeedModal(p)" class="text-indigo-600 font-bold hover:underline">
+                                    + Feed
+                                </button>
                             </td>
                         </tr>
                     </tbody>
@@ -283,6 +309,29 @@ const removeMember = (partner, membership) => {
                     <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <button type="button" @click="memberPartner = null" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
                         <button type="submit" :disabled="memberForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Save Member</button>
+                    </div>
+                </form>
+            </div>
+        </Modal>
+        <Modal :show="Boolean(feedModalPartner)" max-width="md" @close="feedModalPartner = null">
+            <div v-if="feedModalPartner" class="p-6 space-y-4 text-xs">
+                <h3 class="text-base font-bold text-slate-900">Register Listing Feed for {{ feedModalPartner.name }}</h3>
+                <form @submit.prevent="submitFeed" class="space-y-3">
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Feed Name *</label>
+                        <input v-model="feedForm.name" type="text" required class="w-full text-xs rounded-xl border-slate-200" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Source Type *</label>
+                        <select v-model="feedForm.source_type" class="w-full text-xs rounded-xl border-slate-200">
+                            <option value="json_push">json_push</option>
+                            <option value="csv_upload">csv_upload</option>
+                            <option value="api_pull">api_pull</option>
+                        </select>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                        <button type="button" @click="feedModalPartner = null" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
+                        <button type="submit" :disabled="feedForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Create Feed</button>
                     </div>
                 </form>
             </div>

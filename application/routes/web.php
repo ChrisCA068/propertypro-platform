@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AdminEstateController;
 use App\Http\Controllers\Admin\AdminGeographyController;
 use App\Http\Controllers\Admin\AdminAgentTerritoryController;
 use App\Http\Controllers\Admin\AdminPartnerController;
+use App\Http\Controllers\Admin\AdminPartnerFeedController;
 use App\Http\Controllers\Admin\AdminInspectionController;
 use App\Http\Controllers\Admin\AdminKycController;
 use App\Http\Controllers\Admin\AdminLegalClearanceController;
@@ -172,6 +173,10 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         Route::post('/{partner}/members', [AdminPartnerController::class, 'addMember'])->name('members.store');
         Route::patch('/{partner}/members/{membership}', [AdminPartnerController::class, 'updateMember'])->name('members.update');
         Route::delete('/{partner}/members/{membership}', [AdminPartnerController::class, 'removeMember'])->name('members.destroy');
+
+        Route::post('/{partner}/feeds', [AdminPartnerFeedController::class, 'store'])->name('feeds.store');
+        Route::patch('/{partner}/feeds/{feed}/status', [AdminPartnerFeedController::class, 'updateStatus'])->name('feeds.status');
+        Route::post('/{partner}/feeds/{feed}/ingest', [AdminPartnerFeedController::class, 'ingest'])->name('feeds.ingest');
     });
 
     // KYC & Onboarding Compliance Desk

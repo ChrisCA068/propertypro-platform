@@ -88,4 +88,14 @@ class Partner extends Model
     {
         return $this->belongsTo(User::class, 'verified_by_id');
     }
+
+    public function listingFeeds(): HasMany
+    {
+        return $this->hasMany(PartnerListingFeed::class, 'partner_id');
+    }
+
+    public function listingImports(): HasMany
+    {
+        return $this->hasMany(PartnerListingImport::class, 'partner_id');
+    }
 }
