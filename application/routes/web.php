@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminConfigurationController;
+use App\Http\Controllers\Admin\AdminEnquiryController;
 use App\Http\Controllers\Admin\AdminEstateController;
 use App\Http\Controllers\Admin\AdminGeographyController;
 use App\Http\Controllers\Admin\AdminAgentTerritoryController;
@@ -213,6 +214,10 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         // Inspection Management Console
         Route::get('/inspections', [AdminInspectionController::class, 'index'])->name('admin.inspections.index');
         Route::patch('/inspections/{inspection:uuid}', [AdminInspectionController::class, 'update'])->name('admin.inspections.update');
+
+        // Property Enquiries & Regional Assignment Oversight
+        Route::get('/enquiries', [AdminEnquiryController::class, 'index'])->name('admin.enquiries.index');
+        Route::patch('/enquiries/{enquiry:uuid}/assign', [AdminEnquiryController::class, 'assign'])->name('admin.enquiries.assign');
 
         // Periodic Rental Yield & Dividend Distribution Engine
         Route::get('/properties/{property:uuid}/rental-distributions', [AdminRentalDistributionController::class, 'index'])->name('admin.properties.rental-distributions.index');

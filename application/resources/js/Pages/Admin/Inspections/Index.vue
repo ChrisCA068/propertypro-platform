@@ -14,6 +14,7 @@ const props = defineProps({
 const statusFilter = ref(props.filters.status || '');
 const propertyFilter = ref(props.filters.property_id || '');
 const dateFilter = ref(props.filters.date || '');
+const assignmentFilter = ref(props.filters.assignment || '');
 
 const selectedInspection = ref(null);
 
@@ -28,6 +29,7 @@ const applyFilters = () => {
         status: statusFilter.value,
         property_id: propertyFilter.value,
         date: dateFilter.value,
+        assignment: assignmentFilter.value,
     }, {
         preserveState: true,
         replace: true,
@@ -96,6 +98,17 @@ const submitStatusUpdate = () => {
                                 @change="applyFilters"
                                 class="text-xs border-gray-200 rounded-xl py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
                             />
+                        </div>
+                        <div>
+                            <select
+                                v-model="assignmentFilter"
+                                @change="applyFilters"
+                                class="text-xs border-gray-200 rounded-xl py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500"
+                            >
+                                <option value="">All Assignments</option>
+                                <option value="unassigned">Pending Regional Assignment</option>
+                                <option value="assigned">Assigned</option>
+                            </select>
                         </div>
                     </div>
 

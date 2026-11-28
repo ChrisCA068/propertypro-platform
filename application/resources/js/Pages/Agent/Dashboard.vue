@@ -40,6 +40,14 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    assignedInspectionsCount: {
+        type: Number,
+        default: 0,
+    },
+    recentInspections: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const linkCopied = ref(false);
@@ -475,6 +483,28 @@ const leadColumns = [
                             </td>
                         </tr>
                     </DataTable>
+                </div>
+
+                <!-- Assigned Regional Site Inspections -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Assigned Site Inspections ({{ assignedInspectionsCount }})</h3>
+                            <p class="text-[11px] text-slate-500">Regional property inspections routed to you as guide.</p>
+                        </div>
+                    </div>
+                    <div v-if="!recentInspections || recentInspections.length === 0" class="px-6 py-6 text-xs text-slate-400 text-center">
+                        No site inspections currently assigned to you.
+                    </div>
+                    <div v-else class="divide-y divide-slate-100 text-xs">
+                        <div v-for="insp in recentInspections" :key="insp.id" class="px-6 py-3 flex items-center justify-between gap-4">
+                            <div>
+                                <div class="font-bold text-slate-900">{{ insp.property?.title || 'Property Inspection' }}</div>
+                                <div class="text-[11px] text-slate-500">{{ insp.user?.name || 'Investor' }} · {{ insp.inspection_date }} ({{ insp.time_slot }})</div>
+                            </div>
+                            <StatusBadge :status="insp.status" />
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

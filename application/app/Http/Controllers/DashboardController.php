@@ -266,11 +266,18 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
-        // 4. Assigned Client Leads (Strict Tenant Isolation)
+        // 4. Assigned Client Leads & Regional Inspections (Strict Tenant Isolation)
         $assignedLeadsCount = PropertyEnquiry::where('assigned_agent_id', $user->id)->count();
         $recentLeads = PropertyEnquiry::with('property')
             ->where('assigned_agent_id', $user->id)
             ->latest()
+            ->take(5)
+            ->get();
+
+        $assignedInspectionsCount = \App\Domains\Property\Models\PropertyInspection::where('assigned_guide_id', $user->id)->count();
+        $recentInspections = \App\Domains\Property\Models\PropertyInspection::with(['property:id,uuid,title,slug', 'user:id,name,email'])
+            ->where('assigned_guide_id', $user->id)
+            ->orderByDesc('inspection_date')
             ->take(5)
             ->get();
 
@@ -281,13 +288,15 @@ class DashboardController extends Controller
                 'gen3'  => $gen3Count,
                 'total' => $gen1Count + $gen2Count + $gen3Count,
             ],
-            'earningsSummary'    => $earningsSummary,
-            'recentCommissions'  => $recentCommissions,
-            'agentProfile'       => $user->agentProfile,
-            'referralCode'       => $user->referral_code,
-            'commissionConfig'   => $commissionConfig,
-            'assignedLeadsCount' => $assignedLeadsCount,
-            'recentLeads'        => $recentLeads,
+            'earningsSummary'          => $earningsSummary,
+            'recentCommissions'        => $recentCommissions,
+            'agentProfile'             => $user->agentProfile,
+            'referralCode'             => $user->referral_code,
+            'commissionConfig'         => $commissionConfig,
+            'assignedLeadsCount'       => $assignedLeadsCount,
+            'recentLeads'              => $recentLeads,
+            'assignedInspectionsCount' => $assignedInspectionsCount,
+            'recentInspections'        => $recentInspections,
         ]);
     }
 }

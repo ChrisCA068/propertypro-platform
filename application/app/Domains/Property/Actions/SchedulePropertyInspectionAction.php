@@ -2,6 +2,7 @@
 
 namespace App\Domains\Property\Actions;
 
+use App\Domains\Agent\Services\RegionalAgentMatcherService;
 use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Auth\Enums\AccountStatus;
 use App\Domains\Property\Enums\InspectionStatus;
@@ -16,6 +17,10 @@ use Illuminate\Support\Str;
 
 class SchedulePropertyInspectionAction
 {
+    public function __construct(
+        private readonly RegionalAgentMatcherService $regionalMatcher,
+    ) {}
+
     /**
      * Schedule a physical property inspection visit for an investor or agent.
      *
@@ -60,15 +65,20 @@ class SchedulePropertyInspectionAction
                     throw new InvalidInspectionBookingException('You already have an active inspection booking scheduled for this property on this date.');
                 }
 
+                $regionalMatch = $this->regionalMatcher->matchForProperty($property);
+                $assignedGuideId = $regionalMatch ? $regionalMatch['user']->id : null;
+                $assignmentSource = $regionalMatch ? 'regional_territory' : 'pending_regional_assignment';
+
                 $inspection = PropertyInspection::create([
-                    'uuid'            => (string) Str::uuid(),
-                    'property_id'     => $property->id,
-                    'user_id'         => $user->id,
-                    'inspection_date' => $date->toDateString(),
-                    'time_slot'       => $timeSlot,
-                    'attendees_count' => $attendees,
-                    'status'          => InspectionStatus::PENDING,
-                    'notes'           => $data['notes'] ?? null,
+                    'uuid'              => (string) Str::uuid(),
+                    'property_id'       => $property->id,
+                    'user_id'           => $user->id,
+                    'inspection_date'   => $date->toDateString(),
+                    'time_slot'         => $timeSlot,
+                    'attendees_count'   => $attendees,
+                    'status'            => InspectionStatus::PENDING,
+                    'notes'             => $data['notes'] ?? null,
+                    'assigned_guide_id' => $assignedGuideId,
                 ]);
 
                 // 4. Audit Log
@@ -79,13 +89,16 @@ class SchedulePropertyInspectionAction
                     'entity_id'   => $inspection->id,
                     'old_values'  => null,
                     'new_values'  => [
-                        'uuid'            => $inspection->uuid,
-                        'property_id'     => $property->id,
-                        'user_id'         => $user->id,
-                        'inspection_date' => $date->toDateString(),
-                        'time_slot'       => $timeSlot,
-                        'attendees_count' => $attendees,
-                        'status'          => InspectionStatus::PENDING->value,
+                        'uuid'              => $inspection->uuid,
+                        'property_id'       => $property->id,
+                        'user_id'           => $user->id,
+                        'inspection_date'   => $date->toDateString(),
+                        'time_slot'         => $timeSlot,
+                        'attendees_count'   => $attendees,
+                        'status'            => InspectionStatus::PENDING->value,
+                        'assigned_guide_id' => $assignedGuideId,
+                        'assignment_source' => $assignmentSource,
+                        'territory_id'      => $regionalMatch['territory']->id ?? null,
                     ],
                     'ip_address'  => request()?->ip(),
                     'user_agent'  => request()?->userAgent(),

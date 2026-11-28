@@ -40,6 +40,12 @@ class AdminInspectionController extends Controller
             $query->whereDate('inspection_date', $request->query('date'));
         }
 
+        if ($request->query('assignment') === 'unassigned') {
+            $query->whereNull('assigned_guide_id');
+        } elseif ($request->query('assignment') === 'assigned') {
+            $query->whereNotNull('assigned_guide_id');
+        }
+
         $inspections = $query->orderByDesc('inspection_date')->paginate(20)->withQueryString();
 
         return Inertia::render('Admin/Inspections/Index', [
@@ -47,7 +53,7 @@ class AdminInspectionController extends Controller
             'properties'  => Property::select('id', 'title', 'slug')->get(),
             'guides'      => User::role(['super_admin', 'admin', 'agent'])->select('id', 'name')->orderBy('name')->get(),
             'statuses'    => InspectionStatus::cases(),
-            'filters'     => $request->only(['status', 'property_id', 'date']),
+            'filters'     => $request->only(['status', 'property_id', 'date', 'assignment']),
         ]);
     }
 
