@@ -7,12 +7,16 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 const props = defineProps({
     agentProfile: {
         type: Object,
         default: null,
+    },
+    countries: {
+        type: Array,
+        default: () => [],
     },
 });
 
@@ -25,7 +29,92 @@ const form = useForm({
     city: props.agentProfile?.city || '',
     state: props.agentProfile?.state || '',
     country: props.agentProfile?.country || 'Nigeria',
+    country_id: props.agentProfile?.country_id || '',
+    state_id: props.agentProfile?.state_id || '',
+    lga_id: props.agentProfile?.lga_id || '',
+    locality_id: props.agentProfile?.locality_id || '',
+    district_id: props.agentProfile?.district_id || '',
 });
+
+const geoStates = ref([]);
+const geoLgas = ref([]);
+const geoLocalities = ref([]);
+const geoDistricts = ref([]);
+const geoCache = new Map();
+
+const fetchGeo = async (routeName, params = {}) => {
+    const url = route(routeName, params);
+    if (geoCache.has(url)) return geoCache.get(url);
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const json = res.ok ? await res.json() : { data: [] };
+    const rows = json.data || [];
+    geoCache.set(url, rows);
+    return rows;
+};
+
+onMounted(async () => {
+    if (form.country_id) {
+        geoStates.value = await fetchGeo('geography.states', { country_id: form.country_id });
+    }
+    if (form.state_id) {
+        [geoLgas.value, geoLocalities.value] = await Promise.all([
+            fetchGeo('geography.lgas', { state_id: form.state_id }),
+            fetchGeo('geography.localities', { state_id: form.state_id, ...(form.lga_id ? { lga_id: form.lga_id } : {}) }),
+        ]);
+    }
+    if (form.locality_id) {
+        geoDistricts.value = await fetchGeo('geography.districts', { locality_id: form.locality_id });
+    }
+});
+
+const onGeoCountryChange = async () => {
+    form.state_id = '';
+    form.lga_id = '';
+    form.locality_id = '';
+    form.district_id = '';
+    geoStates.value = [];
+    geoLgas.value = [];
+    geoLocalities.value = [];
+    geoDistricts.value = [];
+    if (form.country_id) {
+        geoStates.value = await fetchGeo('geography.states', { country_id: form.country_id });
+    }
+};
+
+const onGeoStateChange = async () => {
+    form.lga_id = '';
+    form.locality_id = '';
+    form.district_id = '';
+    geoLgas.value = [];
+    geoLocalities.value = [];
+    geoDistricts.value = [];
+    if (form.state_id) {
+        [geoLgas.value, geoLocalities.value] = await Promise.all([
+            fetchGeo('geography.lgas', { state_id: form.state_id }),
+            fetchGeo('geography.localities', { state_id: form.state_id }),
+        ]);
+    }
+};
+
+const onGeoLgaChange = async () => {
+    form.locality_id = '';
+    form.district_id = '';
+    geoDistricts.value = [];
+    if (form.state_id) {
+        geoLocalities.value = await fetchGeo('geography.localities', {
+            state_id: form.state_id,
+            ...(form.lga_id ? { lga_id: form.lga_id } : {}),
+        });
+    }
+};
+
+const onGeoLocalityChange = async () => {
+    form.district_id = '';
+    geoDistricts.value = [];
+    if (form.locality_id) {
+        geoDistricts.value = await fetchGeo('geography.districts', { locality_id: form.locality_id });
+    }
+};
 
 const submitCorrection = () => {
     form.post(route('agent.onboarding.resubmit'), {
@@ -256,6 +345,48 @@ const timelineSteps = computed(() => {
                                     required
                                 />
                                 <InputError class="mt-1" :message="form.errors.business_address" />
+                            </div>
+
+                            <div v-if="form.errors.geography" class="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold">
+                                {{ form.errors.geography }}
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                                <div>
+                                    <InputLabel value="Country (Hierarchy)" />
+                                    <select v-model="form.country_id" @change="onGeoCountryChange" class="mt-1 block w-full text-xs rounded-xl border-slate-200">
+                                        <option value="">Optional Country</option>
+                                        <option v-for="c in countries" :key="c.id" :value="c.id">{{ c.name }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <InputLabel value="State (Hierarchy)" />
+                                    <select v-model="form.state_id" @change="onGeoStateChange" :disabled="!form.country_id" class="mt-1 block w-full text-xs rounded-xl border-slate-200 disabled:bg-slate-100">
+                                        <option value="">Optional State</option>
+                                        <option v-for="s in geoStates" :key="s.id" :value="s.id">{{ s.name }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <InputLabel value="LGA" />
+                                    <select v-model="form.lga_id" @change="onGeoLgaChange" :disabled="!form.state_id" class="mt-1 block w-full text-xs rounded-xl border-slate-200 disabled:bg-slate-100">
+                                        <option value="">Optional LGA</option>
+                                        <option v-for="l in geoLgas" :key="l.id" :value="l.id">{{ l.name }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <InputLabel value="Locality" />
+                                    <select v-model="form.locality_id" @change="onGeoLocalityChange" :disabled="!form.state_id" class="mt-1 block w-full text-xs rounded-xl border-slate-200 disabled:bg-slate-100">
+                                        <option value="">Optional Locality</option>
+                                        <option v-for="loc in geoLocalities" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <InputLabel value="District" />
+                                    <select v-model="form.district_id" :disabled="!form.locality_id" class="mt-1 block w-full text-xs rounded-xl border-slate-200 disabled:bg-slate-100">
+                                        <option value="">Optional District</option>
+                                        <option v-for="d in geoDistricts" :key="d.id" :value="d.id">{{ d.name }}</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

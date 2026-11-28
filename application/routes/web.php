@@ -3,6 +3,8 @@
 use App\Http\Controllers\Admin\AdminConfigurationController;
 use App\Http\Controllers\Admin\AdminEstateController;
 use App\Http\Controllers\Admin\AdminGeographyController;
+use App\Http\Controllers\Admin\AdminAgentTerritoryController;
+use App\Http\Controllers\Admin\AdminPartnerController;
 use App\Http\Controllers\Admin\AdminInspectionController;
 use App\Http\Controllers\Admin\AdminKycController;
 use App\Http\Controllers\Admin\AdminLegalClearanceController;
@@ -151,6 +153,25 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
     Route::middleware('permission:review_agents')->group(function () {
         Route::get('/agents', [AgentApprovalController::class, 'index'])->name('admin.agents.index');
         Route::patch('/agents/{agentProfile}', [AgentApprovalController::class, 'update'])->name('admin.agents.update');
+    });
+
+    // Agent Territory Assignments
+    Route::middleware('permission:assign_agent_territories')->group(function () {
+        Route::post('/agents/{agentProfile}/territories', [AdminAgentTerritoryController::class, 'store'])->name('admin.agents.territories.store');
+        Route::patch('/agents/{agentProfile}/territories/{territory}/primary', [AdminAgentTerritoryController::class, 'setPrimary'])->name('admin.agents.territories.primary');
+        Route::patch('/agents/{agentProfile}/territories/{territory}/suspend', [AdminAgentTerritoryController::class, 'suspend'])->name('admin.agents.territories.suspend');
+        Route::patch('/agents/{agentProfile}/territories/{territory}/activate', [AdminAgentTerritoryController::class, 'activate'])->name('admin.agents.territories.activate');
+    });
+
+    // Institutional Partners Management
+    Route::middleware('permission:manage_partners')->prefix('partners')->name('admin.partners.')->group(function () {
+        Route::get('/', [AdminPartnerController::class, 'index'])->name('index');
+        Route::post('/', [AdminPartnerController::class, 'store'])->name('store');
+        Route::put('/{partner}', [AdminPartnerController::class, 'update'])->name('update');
+        Route::patch('/{partner}/verify', [AdminPartnerController::class, 'verify'])->name('verify');
+        Route::post('/{partner}/members', [AdminPartnerController::class, 'addMember'])->name('members.store');
+        Route::patch('/{partner}/members/{membership}', [AdminPartnerController::class, 'updateMember'])->name('members.update');
+        Route::delete('/{partner}/members/{membership}', [AdminPartnerController::class, 'removeMember'])->name('members.destroy');
     });
 
     // KYC & Onboarding Compliance Desk

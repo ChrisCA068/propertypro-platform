@@ -13,11 +13,111 @@ const props = defineProps({
     agents: Object,
     statusFilter: String,
     statuses: Array,
+    countries: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const page = usePage();
 const activeAgent = ref(null);
 const reviewModalOpen = ref(null); // 'approve' | 'correction' | 'reject'
+const territoryAgent = ref(null);
+const geo = ref({ states: [], lgas: [], localities: [], districts: [] });
+const geoCache = new Map();
+
+const territoryForm = useForm({
+    country_id: '',
+    state_id: '',
+    lga_id: '',
+    locality_id: '',
+    district_id: '',
+    is_primary: false,
+});
+
+const fetchGeo = async (routeName, params = {}) => {
+    const url = route(routeName, params);
+    if (geoCache.has(url)) return geoCache.get(url);
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const json = res.ok ? await res.json() : { data: [] };
+    const rows = json.data || [];
+    geoCache.set(url, rows);
+    return rows;
+};
+
+const openTerritoryModal = (agent) => {
+    territoryAgent.value = agent;
+    territoryForm.reset();
+    territoryForm.clearErrors();
+    geo.value = { states: [], lgas: [], localities: [], districts: [] };
+};
+
+const onGeoCountryChange = async () => {
+    territoryForm.state_id = '';
+    territoryForm.lga_id = '';
+    territoryForm.locality_id = '';
+    territoryForm.district_id = '';
+    geo.value = { states: [], lgas: [], localities: [], districts: [] };
+    if (territoryForm.country_id) {
+        geo.value.states = await fetchGeo('geography.states', { country_id: territoryForm.country_id });
+    }
+};
+
+const onGeoStateChange = async () => {
+    territoryForm.lga_id = '';
+    territoryForm.locality_id = '';
+    territoryForm.district_id = '';
+    geo.value.lgas = [];
+    geo.value.localities = [];
+    geo.value.districts = [];
+    if (territoryForm.state_id) {
+        [geo.value.lgas, geo.value.localities] = await Promise.all([
+            fetchGeo('geography.lgas', { state_id: territoryForm.state_id }),
+            fetchGeo('geography.localities', { state_id: territoryForm.state_id }),
+        ]);
+    }
+};
+
+const onGeoLgaChange = async () => {
+    territoryForm.locality_id = '';
+    territoryForm.district_id = '';
+    geo.value.districts = [];
+    if (territoryForm.state_id) {
+        geo.value.localities = await fetchGeo('geography.localities', {
+            state_id: territoryForm.state_id,
+            ...(territoryForm.lga_id ? { lga_id: territoryForm.lga_id } : {}),
+        });
+    }
+};
+
+const onGeoLocalityChange = async () => {
+    territoryForm.district_id = '';
+    geo.value.districts = [];
+    if (territoryForm.locality_id) {
+        geo.value.districts = await fetchGeo('geography.districts', { locality_id: territoryForm.locality_id });
+    }
+};
+
+const submitTerritory = () => {
+    if (!territoryAgent.value) return;
+    territoryForm.post(route('admin.agents.territories.store', territoryAgent.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            territoryAgent.value = null;
+        },
+    });
+};
+
+const setPrimaryTerritory = (agent, territory) => {
+    router.patch(route('admin.agents.territories.primary', [agent.id, territory.id]), {}, { preserveScroll: true });
+};
+
+const toggleTerritoryStatus = (agent, territory) => {
+    const routeName = territory.status === 'active'
+        ? 'admin.agents.territories.suspend'
+        : 'admin.agents.territories.activate';
+    router.patch(route(routeName, [agent.id, territory.id]), {}, { preserveScroll: true });
+};
 
 const form = useForm({
     agent_status: '',
@@ -147,6 +247,13 @@ const filterByStatus = (statusValue) => {
                                         </td>
                                         <td class="px-4 py-4 whitespace-nowrap text-right space-x-2">
                                             <button
+                                                type="button"
+                                                @click="openTerritoryModal(agent)"
+                                                class="text-xs px-2.5 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 font-medium"
+                                            >
+                                                Territories ({{ agent.territories?.length || 0 }})
+                                            </button>
+                                            <button
                                                 v-if="agent.agent_status !== 'approved'"
                                                 @click="openReviewModal(agent, 'approve')"
                                                 class="text-xs px-2.5 py-1.5 bg-emerald-600 text-white rounded hover:bg-emerald-500 font-medium"
@@ -235,6 +342,63 @@ const filterByStatus = (statusValue) => {
                         >
                             Confirm Rejection
                         </DangerButton>
+                    </div>
+                </form>
+            </div>
+        </Modal>
+
+        <!-- Territory Assignment Modal -->
+        <Modal :show="Boolean(territoryAgent)" @close="territoryAgent = null">
+            <div v-if="territoryAgent" class="p-6 space-y-4 text-xs">
+                <h3 class="text-base font-bold text-gray-900">Territories — {{ territoryAgent.name }}</h3>
+                <div v-if="territoryAgent.territories?.length" class="space-y-2">
+                    <div v-for="t in territoryAgent.territories" :key="t.id" class="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg border border-gray-200">
+                        <div>
+                            <span class="font-semibold text-gray-900">{{ t.label }}</span>
+                            <span v-if="t.is_primary" class="ml-2 px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-bold">PRIMARY</span>
+                            <span class="ml-1 text-[10px] uppercase text-gray-500">[{{ t.status }}]</span>
+                        </div>
+                        <div class="space-x-2">
+                            <button v-if="!t.is_primary" type="button" @click="setPrimaryTerritory(territoryAgent, t)" class="text-blue-600 font-bold hover:underline">Set Primary</button>
+                            <button type="button" @click="toggleTerritoryStatus(territoryAgent, t)" class="text-amber-600 font-bold hover:underline">
+                                {{ t.status === 'active' ? 'Suspend' : 'Activate' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <form @submit.prevent="submitTerritory" class="space-y-3 pt-3 border-t border-gray-100">
+                    <div v-if="territoryForm.errors.geography" class="p-2.5 bg-rose-50 text-rose-800 rounded-lg font-semibold">
+                        {{ territoryForm.errors.geography }}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <select v-model="territoryForm.country_id" @change="onGeoCountryChange" class="text-xs rounded-lg border-gray-200">
+                            <option value="">Select Country</option>
+                            <option v-for="c in countries" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        </select>
+                        <select v-model="territoryForm.state_id" @change="onGeoStateChange" :disabled="!territoryForm.country_id" class="text-xs rounded-lg border-gray-200 disabled:bg-gray-100">
+                            <option value="">Optional State</option>
+                            <option v-for="s in geo.states" :key="s.id" :value="s.id">{{ s.name }}</option>
+                        </select>
+                        <select v-model="territoryForm.lga_id" @change="onGeoLgaChange" :disabled="!territoryForm.state_id" class="text-xs rounded-lg border-gray-200 disabled:bg-gray-100">
+                            <option value="">Optional LGA</option>
+                            <option v-for="l in geo.lgas" :key="l.id" :value="l.id">{{ l.name }}</option>
+                        </select>
+                        <select v-model="territoryForm.locality_id" @change="onGeoLocalityChange" :disabled="!territoryForm.state_id" class="text-xs rounded-lg border-gray-200 disabled:bg-gray-100">
+                            <option value="">Optional Locality</option>
+                            <option v-for="loc in geo.localities" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+                        </select>
+                        <select v-model="territoryForm.district_id" :disabled="!territoryForm.locality_id" class="text-xs rounded-lg border-gray-200 disabled:bg-gray-100">
+                            <option value="">Optional District</option>
+                            <option v-for="d in geo.districts" :key="d.id" :value="d.id">{{ d.name }}</option>
+                        </select>
+                        <label class="inline-flex items-center gap-2 font-semibold text-gray-700">
+                            <input v-model="territoryForm.is_primary" type="checkbox" class="rounded border-gray-300 text-blue-600" />
+                            Primary Territory
+                        </label>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <SecondaryButton type="button" @click="territoryAgent = null">Close</SecondaryButton>
+                        <PrimaryButton :disabled="territoryForm.processing">Assign Territory</PrimaryButton>
                     </div>
                 </form>
             </div>

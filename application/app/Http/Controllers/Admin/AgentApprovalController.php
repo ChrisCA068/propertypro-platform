@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domains\Agent\Actions\ReviewAgentAction;
 use App\Domains\Agent\Enums\AgentStatus;
 use App\Domains\Agent\Models\AgentProfile;
+use App\Domains\Geography\Models\Country;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReviewAgentRequest;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +22,15 @@ class AgentApprovalController extends Controller
     {
         $statusFilter = $request->query('status', AgentStatus::PENDING_REVIEW->value);
 
-        $agents = AgentProfile::with(['user', 'reviewer'])
+        $agents = AgentProfile::with([
+            'user',
+            'reviewer',
+            'territories.countryRecord:id,name',
+            'territories.stateRecord:id,name',
+            'territories.lga:id,name',
+            'territories.locality:id,name',
+            'territories.district:id,name',
+        ])
             ->when($statusFilter, function ($query, $status) {
                 return $query->where('agent_status', $status);
             })
@@ -49,11 +58,24 @@ class AgentApprovalController extends Controller
                 'submitted_at'     => $profile->submitted_at?->toDayDateTimeString(),
                 'reviewed_at'      => $profile->reviewed_at?->toDayDateTimeString(),
                 'reviewer_name'    => $profile->reviewer?->name,
+                'territories'      => $profile->territories->map(fn ($t) => [
+                    'id'         => $t->id,
+                    'is_primary' => $t->is_primary,
+                    'status'     => $t->status->value,
+                    'label'      => collect([
+                        $t->district?->name,
+                        $t->locality?->name,
+                        $t->lga?->name,
+                        $t->stateRecord?->name,
+                        $t->countryRecord?->name,
+                    ])->filter()->implode(', '),
+                ])->values()->all(),
             ]);
 
         return Inertia::render('Admin/Agents/Index', [
             'agents'       => $agents,
             'statusFilter' => $statusFilter,
+            'countries'    => Country::orderBy('name')->get(['id', 'name', 'iso_code']),
             'statuses'     => [
                 ['value' => AgentStatus::PENDING_REVIEW->value, 'label' => 'Pending Review'],
                 ['value' => AgentStatus::CORRECTION_REQUIRED->value, 'label' => 'Correction Required'],
