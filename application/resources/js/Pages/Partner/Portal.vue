@@ -63,6 +63,34 @@ const submitCsv = () => {
         },
     });
 };
+
+const showCreateFeedModal = ref(false);
+const createFeedForm = useForm({
+    name: '',
+    source_type: 'json_push',
+});
+
+const openCreateFeedModal = () => {
+    createFeedForm.reset();
+    createFeedForm.clearErrors();
+    showCreateFeedModal.value = true;
+};
+
+const submitCreateFeed = () => {
+    if (!activePartner.value) return;
+    createFeedForm.post(route('partner.feeds.store', activePartner.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            showCreateFeedModal.value = false;
+            createFeedForm.reset();
+        },
+    });
+};
+
+const updateFeedStatus = (feed, status) => {
+    if (!activePartner.value) return;
+    router.patch(route('partner.feeds.status', [activePartner.value.id, feed.id]), { status }, { preserveScroll: true });
+};
 </script>
 
 <template>
@@ -108,6 +136,14 @@ const submitCsv = () => {
                             <span v-if="!activePartner.can_submit" class="ml-2 px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold text-[10px]">Read-Only Access</span>
                         </div>
                     </div>
+                    <button
+                        v-if="activePartner.can_submit"
+                        type="button"
+                        @click="openCreateFeedModal"
+                        class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                    >
+                        + Register Feed
+                    </button>
                 </div>
 
                 <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
@@ -142,6 +178,25 @@ const submitCsv = () => {
                                     <Link :href="route('partner.feeds.imports', [activePartner.id, f.id])" class="text-indigo-600 font-bold hover:underline">
                                         View Imports
                                     </Link>
+                                    <template v-if="activePartner.can_submit">
+                                        <button
+                                            v-if="f.status === 'active'"
+                                            type="button"
+                                            @click="updateFeedStatus(f, 'paused')"
+                                            class="text-amber-600 font-bold hover:underline"
+                                        >
+                                            Pause
+                                        </button>
+                                        <button
+                                            v-else-if="f.status === 'paused'"
+                                            type="button"
+                                            @click="updateFeedStatus(f, 'active')"
+                                            class="text-emerald-600 font-bold hover:underline"
+                                        >
+                                            Activate
+                                        </button>
+                                        <span v-else class="text-rose-600 font-bold text-[10px] uppercase">Disabled by Admin</span>
+                                    </template>
                                     <button
                                         v-if="activePartner.can_submit && f.source_type === 'json_push' && f.status === 'active'"
                                         type="button"
@@ -199,6 +254,31 @@ const submitCsv = () => {
                     <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <button type="button" @click="csvModalFeed = null" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
                         <button type="submit" :disabled="csvForm.processing" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">Upload CSV</button>
+                    </div>
+                </form>
+            </div>
+        </Modal>
+
+        <Modal :show="showCreateFeedModal" max-width="md" @close="showCreateFeedModal = false">
+            <div class="p-6 space-y-4 text-xs">
+                <h3 class="text-base font-bold text-slate-900">Register Listing Feed</h3>
+                <form @submit.prevent="submitCreateFeed" class="space-y-3">
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Feed Name *</label>
+                        <input v-model="createFeedForm.name" type="text" required maxlength="150" class="w-full text-xs rounded-xl border-slate-200" />
+                        <div v-if="createFeedForm.errors.name" class="text-rose-600 mt-1">{{ createFeedForm.errors.name }}</div>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Source Type *</label>
+                        <select v-model="createFeedForm.source_type" class="w-full text-xs rounded-xl border-slate-200">
+                            <option value="json_push">json_push</option>
+                            <option value="csv_upload">csv_upload</option>
+                        </select>
+                        <div v-if="createFeedForm.errors.source_type" class="text-rose-600 mt-1">{{ createFeedForm.errors.source_type }}</div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                        <button type="button" @click="showCreateFeedModal = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
+                        <button type="submit" :disabled="createFeedForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Create Feed</button>
                     </div>
                 </form>
             </div>

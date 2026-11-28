@@ -141,6 +141,8 @@ Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->p
 // Partner Self-Service Portal (Scoped by verified Partner & active PartnerUser membership)
 Route::middleware(['auth', 'account.active', 'verified'])->prefix('partner')->name('partner.')->group(function () {
     Route::get('/', [PartnerPortalController::class, 'index'])->name('portal.index');
+    Route::post('/{partner}/feeds', [PartnerPortalController::class, 'storeFeed'])->name('feeds.store');
+    Route::patch('/{partner}/feeds/{feed}/status', [PartnerPortalController::class, 'updateFeedStatus'])->name('feeds.status');
     Route::get('/{partner}/feeds/{feed}/imports', [PartnerPortalController::class, 'imports'])->name('feeds.imports');
     Route::post('/{partner}/feeds/{feed}/ingest', [PartnerPortalController::class, 'ingest'])->name('feeds.ingest');
     Route::post('/{partner}/feeds/{feed}/upload-csv', [PartnerPortalController::class, 'uploadCsv'])->name('feeds.upload_csv');
