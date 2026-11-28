@@ -193,6 +193,8 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         Route::patch('/{partner}/feeds/{feed}/status', [AdminPartnerFeedController::class, 'updateStatus'])->name('feeds.status');
         Route::post('/{partner}/feeds/{feed}/ingest', [AdminPartnerFeedController::class, 'ingest'])->name('feeds.ingest');
         Route::post('/{partner}/feeds/{feed}/upload-csv', [AdminPartnerFeedController::class, 'uploadCsv'])->name('feeds.upload_csv');
+        Route::patch('/{partner}/feeds/{feed}/api-config', [AdminPartnerFeedController::class, 'configureApiPull'])->name('feeds.api_config');
+        Route::post('/{partner}/feeds/{feed}/sync', [AdminPartnerFeedController::class, 'syncApiPull'])->name('feeds.sync');
     });
 
     // KYC & Onboarding Compliance Desk

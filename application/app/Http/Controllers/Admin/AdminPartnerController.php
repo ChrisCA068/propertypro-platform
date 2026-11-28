@@ -59,7 +59,11 @@ class AdminPartnerController extends Controller
                 'district:id,name',
                 'memberships.user:id,name,email',
                 'listingFeeds' => fn ($query) => $query
-                    ->select(['id', 'uuid', 'partner_id', 'name', 'source_type', 'status', 'last_ingested_at'])
+                    ->select([
+                        'id', 'uuid', 'partner_id', 'name', 'source_type', 'status', 'last_ingested_at',
+                        'endpoint_url', 'auth_type', 'auth_header_name', 'encrypted_credentials',
+                        'sync_interval_minutes', 'last_synced_at', 'last_sync_status', 'last_sync_error',
+                    ])
                     ->withCount([
                         'imports as imported_count' => fn ($q) => $q->where('status', ImportItemStatus::IMPORTED),
                         'imports as updated_count'  => fn ($q) => $q->where('status', ImportItemStatus::UPDATED),
@@ -114,6 +118,16 @@ class AdminPartnerController extends Controller
                         'skipped_unchanged' => (int) $f->skipped_count,
                         'rejected'          => (int) $f->rejected_count,
                     ],
+                    'api_config'       => $f->source_type->value === 'api_pull' ? [
+                        'endpoint_url'          => $f->endpoint_url,
+                        'auth_type'             => $f->auth_type?->value ?? 'none',
+                        'auth_header_name'      => $f->auth_header_name,
+                        'has_credentials'       => ! empty($f->encrypted_credentials),
+                        'sync_interval_minutes' => $f->sync_interval_minutes,
+                        'last_synced_at'        => $f->last_synced_at?->toDayDateTimeString(),
+                        'last_sync_status'      => $f->last_sync_status,
+                        'last_sync_error'       => $f->last_sync_error,
+                    ] : null,
                 ])->values()->all(),
             ]);
 

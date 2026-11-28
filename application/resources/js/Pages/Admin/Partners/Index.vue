@@ -177,6 +177,40 @@ const submitAdminCsv = () => {
         },
     });
 };
+
+const apiModalTarget = ref(null);
+const apiForm = useForm({
+    endpoint_url: '',
+    auth_type: 'none',
+    auth_header_name: '',
+    secret: '',
+    sync_interval_minutes: '',
+});
+
+const openApiModal = (partner, feed) => {
+    apiModalTarget.value = { partner, feed };
+    apiForm.endpoint_url = feed.api_config?.endpoint_url || '';
+    apiForm.auth_type = feed.api_config?.auth_type || 'none';
+    apiForm.auth_header_name = feed.api_config?.auth_header_name || '';
+    apiForm.secret = '';
+    apiForm.sync_interval_minutes = feed.api_config?.sync_interval_minutes || '';
+    apiForm.clearErrors();
+};
+
+const submitApiConfig = () => {
+    if (!apiModalTarget.value) return;
+    apiForm.patch(route('admin.partners.feeds.api_config', [apiModalTarget.value.partner.id, apiModalTarget.value.feed.id]), {
+        preserveScroll: true,
+        onSuccess: () => {
+            apiModalTarget.value = null;
+            apiForm.reset('secret');
+        },
+    });
+};
+
+const triggerApiSync = (partner, feed) => {
+    router.post(route('admin.partners.feeds.sync', [partner.id, feed.id]), {}, { preserveScroll: true });
+};
 </script>
 
 <template>
@@ -313,6 +347,8 @@ const submitAdminCsv = () => {
                                             <button v-if="f.status !== 'paused'" type="button" @click="updateFeedStatus(p, f, 'paused')" class="text-amber-600 font-bold hover:underline">Pause</button>
                                             <button v-if="f.status !== 'disabled'" type="button" @click="updateFeedStatus(p, f, 'disabled')" class="text-rose-600 font-bold hover:underline">Disable</button>
                                             <button v-if="f.source_type === 'csv_upload' && f.status === 'active'" type="button" @click="openCsvModal(p, f)" class="text-blue-600 font-bold hover:underline">Upload CSV</button>
+                                            <button v-if="f.source_type === 'api_pull'" type="button" @click="openApiModal(p, f)" class="text-slate-700 font-bold hover:underline">Configure API</button>
+                                            <button v-if="f.source_type === 'api_pull' && f.status === 'active' && f.api_config?.endpoint_url" type="button" @click="triggerApiSync(p, f)" class="text-emerald-700 font-bold hover:underline">Sync Now</button>
                                             <Link :href="route('admin.partners.feeds.imports', [p.id, f.id])" class="text-indigo-600 font-bold hover:underline">Review Imports</Link>
                                         </div>
                                     </div>
@@ -401,6 +437,44 @@ const submitAdminCsv = () => {
                     <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <button type="button" @click="csvModalTarget = null" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
                         <button type="submit" :disabled="csvForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Upload CSV</button>
+                    </div>
+                </form>
+            </div>
+        </Modal>
+        <Modal :show="Boolean(apiModalTarget)" max-width="md" @close="apiModalTarget = null">
+            <div v-if="apiModalTarget" class="p-6 space-y-4 text-xs">
+                <h3 class="text-base font-bold text-slate-900">Configure API Pull — {{ apiModalTarget.feed.name }}</h3>
+                <form @submit.prevent="submitApiConfig" class="space-y-3">
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">HTTPS Endpoint URL *</label>
+                        <input v-model="apiForm.endpoint_url" type="url" required placeholder="https://partner.example.com/listings.json" class="w-full text-xs rounded-xl border-slate-200" />
+                        <div v-if="apiForm.errors.endpoint_url" class="text-rose-600 mt-1">{{ apiForm.errors.endpoint_url }}</div>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Auth Type *</label>
+                        <select v-model="apiForm.auth_type" class="w-full text-xs rounded-xl border-slate-200">
+                            <option value="none">None</option>
+                            <option value="bearer_token">Bearer Token</option>
+                            <option value="api_key_header">API Key Header</option>
+                        </select>
+                    </div>
+                    <div v-if="apiForm.auth_type === 'api_key_header'">
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Header Name *</label>
+                        <input v-model="apiForm.auth_header_name" type="text" required placeholder="X-Api-Key" class="w-full text-xs rounded-xl border-slate-200" />
+                    </div>
+                    <div v-if="apiForm.auth_type !== 'none'">
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">
+                            Secret / Token {{ apiModalTarget.feed.api_config?.has_credentials ? '(Leave blank to keep existing)' : '' }}
+                        </label>
+                        <input v-model="apiForm.secret" type="password" autocomplete="new-password" class="w-full text-xs rounded-xl border-slate-200" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Sync Interval (Minutes, 15–1440)</label>
+                        <input v-model="apiForm.sync_interval_minutes" type="number" min="15" max="1440" class="w-full text-xs rounded-xl border-slate-200" />
+                    </div>
+                    <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                        <button type="button" @click="apiModalTarget = null" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
+                        <button type="submit" :disabled="apiForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Save API Config</button>
                     </div>
                 </form>
             </div>

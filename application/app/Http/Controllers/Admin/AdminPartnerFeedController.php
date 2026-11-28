@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domains\Audit\Models\AuditLog;
+use App\Domains\Partner\Enums\ApiPullAuthType;
 use App\Domains\Partner\Enums\FeedSourceType;
 use App\Domains\Partner\Enums\FeedStatus;
 use App\Domains\Partner\Enums\ImportItemStatus;
+use App\Domains\Partner\Enums\PartnerVerificationStatus;
+use App\Domains\Partner\Jobs\SyncPartnerApiFeedJob;
 use App\Domains\Partner\Models\Partner;
 use App\Domains\Partner\Models\PartnerListingFeed;
 use App\Domains\Partner\Models\PartnerListingImport;
+use App\Domains\Partner\Services\PartnerApiPullService;
 use App\Domains\Partner\Services\PartnerCsvFeedParserService;
 use App\Domains\Partner\Services\PartnerListingFeedIngestionService;
 use App\Http\Controllers\Controller;
@@ -28,6 +32,7 @@ class AdminPartnerFeedController extends Controller
         private readonly PartnerListingFeedIngestionService $ingestionService,
         private readonly PartnerCsvFeedParserService $csvParser,
         private readonly CsvExportService $csvExport,
+        private readonly PartnerApiPullService $apiPullService,
     ) {}
 
     public function imports(Request $request, Partner $partner, PartnerListingFeed $feed): Response
@@ -254,5 +259,89 @@ class AdminPartnerFeedController extends Controller
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['file' => $e->getMessage()]);
         }
+    }
+
+    public function configureApiPull(Request $request, Partner $partner, PartnerListingFeed $feed): RedirectResponse
+    {
+        abort_if($feed->partner_id !== $partner->id, 404);
+
+        if ($feed->source_type !== FeedSourceType::API_PULL) {
+            return back()->withErrors(['feed' => 'API configuration is only supported on api_pull feeds.']);
+        }
+
+        $validated = $request->validate([
+            'endpoint_url'          => ['required', 'string', 'max:2048'],
+            'auth_type'             => ['required', Rule::enum(ApiPullAuthType::class)],
+            'auth_header_name'      => ['nullable', 'string', 'max:100', 'required_if:auth_type,api_key_header'],
+            'secret'                => ['nullable', 'string', 'max:1000'],
+            'sync_interval_minutes' => ['nullable', 'integer', 'min:15', 'max:1440'],
+        ]);
+
+        try {
+            $this->apiPullService->validateAndResolveUrl($validated['endpoint_url']);
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['endpoint_url' => $e->getMessage()]);
+        }
+
+        $authType = ApiPullAuthType::from($validated['auth_type']);
+        $credentials = $feed->encrypted_credentials;
+        $credentialsUpdated = false;
+
+        if ($authType === ApiPullAuthType::NONE) {
+            $credentials = null;
+            $credentialsUpdated = $feed->encrypted_credentials !== null;
+        } elseif (! empty($validated['secret'])) {
+            $credentials = ['secret' => $validated['secret']];
+            $credentialsUpdated = true;
+        }
+
+        $feed->update([
+            'endpoint_url'          => trim($validated['endpoint_url']),
+            'auth_type'             => $authType,
+            'auth_header_name'      => $authType === ApiPullAuthType::API_KEY_HEADER ? trim((string) $validated['auth_header_name']) : null,
+            'encrypted_credentials' => $credentials,
+            'sync_interval_minutes' => $validated['sync_interval_minutes'] ?? null,
+        ]);
+
+        AuditLog::create([
+            'actor_id'    => $request->user()->id,
+            'action'      => 'partner.feed.api_configured',
+            'entity_type' => PartnerListingFeed::class,
+            'entity_id'   => $feed->id,
+            'old_values'  => null,
+            'new_values'  => [
+                'partner_id'            => $partner->id,
+                'endpoint_url'          => $feed->endpoint_url,
+                'auth_type'             => $authType->value,
+                'sync_interval_minutes' => $feed->sync_interval_minutes,
+                'credentials_updated'   => $credentialsUpdated,
+            ],
+            'ip_address'  => $request->ip(),
+            'user_agent'  => $request->userAgent(),
+            'created_at'  => now(),
+        ]);
+
+        return back()->with('success', "API pull configuration saved for [{$feed->name}].");
+    }
+
+    public function syncApiPull(Request $request, Partner $partner, PartnerListingFeed $feed): RedirectResponse
+    {
+        abort_if($feed->partner_id !== $partner->id, 404);
+
+        if ($partner->verification_status !== PartnerVerificationStatus::VERIFIED) {
+            return back()->withErrors(['feed' => 'Only verified partners may sync API pull feeds.']);
+        }
+
+        if ($feed->source_type !== FeedSourceType::API_PULL || $feed->status !== FeedStatus::ACTIVE) {
+            return back()->withErrors(['feed' => 'Only active api_pull feeds may be synchronized.']);
+        }
+
+        if (empty($feed->endpoint_url)) {
+            return back()->withErrors(['feed' => 'Configure an HTTPS endpoint URL before syncing this feed.']);
+        }
+
+        SyncPartnerApiFeedJob::dispatch($feed->id, $request->user()->id);
+
+        return back()->with('success', "API pull synchronization queued for [{$feed->name}].");
     }
 }
