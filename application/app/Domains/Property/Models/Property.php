@@ -3,6 +3,7 @@
 namespace App\Domains\Property\Models;
 
 use App\Domains\Financial\Models\Currency;
+use App\Domains\Geography\Models\Concerns\HasGeographicLocation;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Enums\OwnershipStructure;
 use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
@@ -21,7 +22,7 @@ use Illuminate\Support\Str;
 
 class Property extends Model
 {
-    use HasFactory, HasUuids, SoftDeletes;
+    use HasFactory, HasGeographicLocation, HasUuids, SoftDeletes;
 
     protected $table = 'properties';
 
@@ -64,6 +65,11 @@ class Property extends Model
         'location_city',
         'location_state',
         'location_country',
+        'country_id',
+        'state_id',
+        'lga_id',
+        'locality_id',
+        'district_id',
         'location_postal_code',
         'latitude',
         'longitude',

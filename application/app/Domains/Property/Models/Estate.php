@@ -2,6 +2,7 @@
 
 namespace App\Domains\Property\Models;
 
+use App\Domains\Geography\Models\Concerns\HasGeographicLocation;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
 
 class Estate extends Model
 {
-    use HasUuids, SoftDeletes;
+    use HasGeographicLocation, HasUuids, SoftDeletes;
 
     protected $table = 'estates';
 
@@ -26,6 +27,11 @@ class Estate extends Model
         'city',
         'state',
         'country',
+        'country_id',
+        'state_id',
+        'lga_id',
+        'locality_id',
+        'district_id',
         'total_area_sqm',
         'title_document_type',
         'title_status',
