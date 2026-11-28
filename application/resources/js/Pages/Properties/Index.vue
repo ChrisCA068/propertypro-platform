@@ -192,8 +192,8 @@ const formatPrice = (val, curr = 'NGN') => {
                         <!-- Thumbnail Viewport -->
                         <div class="h-56 bg-slate-100 relative overflow-hidden">
                             <img
-                                v-if="property.media?.length > 0"
-                                :src="property.media[0].external_url || ('/' + property.media[0].file_path)"
+                                v-if="property.media?.length > 0 && (property.media[0].external_url || property.media[0].file_path)"
+                                :src="property.media[0].external_url || (`/storage/` + property.media[0].file_path)"
                                 :alt="property.title"
                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             />
@@ -295,8 +295,7 @@ const formatPrice = (val, curr = 'NGN') => {
                                 'px-3.5 py-2 rounded-xl font-bold transition-colors',
                                 link.active ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                             ]"
-                            v-html="link.label"
-                        />
+                        ><span v-html="link.label" /></Link>
                         <span
                             v-else
                             class="px-3 py-2 text-slate-300 font-medium select-none"
@@ -311,7 +310,7 @@ const formatPrice = (val, curr = 'NGN') => {
         <footer class="bg-slate-950 text-slate-400 py-12 border-t border-slate-800 text-xs mt-16">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <p>&copy; {{ new Date().getFullYear() }} PropertyPro Technology Limited. All rights reserved.</p>
-                <p class="text-slate-500">Institutional Multi-Currency Real Estate Infrastructure</p>
+                <p class="text-slate-500">Institutional NGN Real Estate Infrastructure</p>
             </div>
         </footer>
     </div>

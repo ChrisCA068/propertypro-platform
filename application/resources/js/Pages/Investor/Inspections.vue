@@ -81,8 +81,8 @@ const formatDate = (dateStr) => {
                         <div class="flex items-start gap-4">
                             <div class="w-16 h-16 rounded-2xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center border border-slate-200">
                                 <img
-                                    v-if="insp.property?.media?.[0]?.external_url"
-                                    :src="insp.property.media[0].external_url"
+                                    v-if="insp.property?.media?.[0]?.external_url || insp.property?.media?.[0]?.file_path"
+                                    :src="insp.property.media[0].external_url || `/storage/${insp.property.media[0].file_path}`"
                                     :alt="insp.property.title"
                                     class="w-full h-full object-cover"
                                 />

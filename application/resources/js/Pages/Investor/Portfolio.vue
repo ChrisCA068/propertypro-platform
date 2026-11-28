@@ -5,6 +5,7 @@ import FinCard from '@/Components/FinCard.vue';
 import KpiStat from '@/Components/KpiStat.vue';
 import DataTable from '@/Components/DataTable.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
+import { resolveMediaUrl } from '@/Utils/formatters';
 import { Head, Link } from '@inertiajs/vue3';
 
 const props = defineProps({
@@ -133,9 +134,9 @@ const exitTableColumns = [
                     />
 
                     <KpiStat
-                        label="Active Currencies"
-                        :value="wallets.length"
-                        subtext="Multi-Currency Balances"
+                        label="Operating Currency"
+                        value="NGN (₦)"
+                        subtext="Nigerian Naira"
                         subtextValue="Ledger-Backed"
                         icon="🌐"
                         variant="emerald"
@@ -154,10 +155,10 @@ const exitTableColumns = [
                     />
                 </div>
 
-                <!-- Multi-Currency Wallet Balances Cards -->
+                <!-- NGN Wallet Balances Cards -->
                 <div>
                     <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Multi-Currency Wallet Balances</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">NGN Wallet Reserve</span>
                         <Link :href="route('withdrawals.index')" class="text-xs font-bold text-blue-600 hover:text-blue-500">
                             Withdraw Funds &rarr;
                         </Link>
@@ -220,8 +221,8 @@ const exitTableColumns = [
                                 <div class="flex items-center gap-3">
                                     <div class="h-12 w-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200">
                                         <img
-                                            v-if="inv.property?.media?.[0]?.external_url"
-                                            :src="inv.property.media[0].external_url"
+                                            v-if="resolveMediaUrl(inv.property?.media?.[0])"
+                                            :src="resolveMediaUrl(inv.property.media[0])"
                                             :alt="inv.property.title"
                                             class="h-full w-full object-cover"
                                         />
@@ -326,7 +327,7 @@ const exitTableColumns = [
                                     {{ settle.property_exit?.property?.title || 'Property Asset' }}
                                 </td>
                                 <td class="px-6 py-4 text-right font-mono text-slate-600">
-                                    {{ formatMoney(settle.acquisition_cost, settle.currency) }}
+                                    {{ formatMoney(settle.acquisition_amount, settle.currency) }}
                                 </td>
                                 <td class="px-6 py-4 text-center font-mono font-bold text-slate-800">
                                     {{ Number(settle.ownership_percentage || 0).toFixed(4) }}%

@@ -41,13 +41,10 @@ class AgentEarningsController extends Controller
             'name'                   => $activeConfig->name,
         ] : null;
 
-        // 3. Multi-Currency Wallet Balances
-        $currencies = Currency::where('is_enabled', true)->get();
+        // 3. NGN Wallet Balances
+        $currencies = Currency::where('is_enabled', true)->where('code', 'NGN')->get();
         $earningsSummary = $currencies->map(function ($curr) use ($user) {
-            $account = LedgerAccount::whereIn('account_number', [
-                "WALLET-U{$user->id}-{$curr->code}",
-                "INV-WALLET-U{$user->id}-{$curr->code}",
-            ])->first();
+            $account = LedgerAccount::where('account_number', "WALLET-U{$user->id}-{$curr->code}")->first();
 
             $pendingAmount = (float) Commission::where('beneficiary_id', $user->id)
                 ->where('currency', $curr->code)

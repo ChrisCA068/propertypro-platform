@@ -4,6 +4,7 @@ namespace App\Domains\Financial\Services;
 
 use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Financial\Exceptions\CommissionPoolExceededException;
+use App\Domains\Financial\Exceptions\CurrencyMismatchException;
 use App\Domains\Financial\Models\CommissionConfiguration;
 use App\Domains\Financial\Models\WithdrawalConfiguration;
 use App\Models\User;
@@ -103,6 +104,9 @@ class ConfigurationService
     public function updateWithdrawalConfiguration(string $currency, array $data, User $admin): WithdrawalConfiguration
     {
         $currencyCode = strtoupper($currency);
+        if ($currencyCode !== 'NGN') {
+            throw new CurrencyMismatchException("Only NGN withdrawal configurations are permitted.");
+        }
 
         return DB::transaction(function () use ($currencyCode, $data, $admin) {
             $currentActive = WithdrawalConfiguration::where('currency', $currencyCode)

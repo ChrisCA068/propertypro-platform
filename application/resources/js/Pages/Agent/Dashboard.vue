@@ -304,12 +304,12 @@ const leadColumns = [
                     </div>
                 </div>
 
-                <!-- 3. Multi-Currency Commission Balances & Holding Pipeline -->
+                <!-- 3. NGN Commission Balances & Holding Pipeline -->
                 <div class="space-y-4">
                     <div class="flex items-center justify-between">
                         <div>
                             <h2 class="text-base font-bold text-slate-900 tracking-tight">Commission Balances & Holding Pipeline</h2>
-                            <p class="text-xs text-slate-500">Isolated double-entry ledger accounts by operating currency.</p>
+                            <p class="text-xs text-slate-500">Isolated double-entry ledger account in Nigerian Naira (NGN).</p>
                         </div>
                     </div>
 
@@ -399,7 +399,7 @@ const leadColumns = [
                             </td>
                             <td class="px-6 py-4">
                                 <div class="font-semibold text-slate-800">{{ lead.property?.title || 'General Influx' }}</div>
-                                <div class="text-[10px] text-slate-400 font-mono">{{ lead.property?.city || 'Nigeria' }}</div>
+                                <div class="text-[10px] text-slate-400 font-mono">{{ lead.property?.location_city || 'Nigeria' }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-slate-500 font-medium">
                                 {{ formatDate(lead.created_at) }}

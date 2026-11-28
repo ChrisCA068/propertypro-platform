@@ -54,5 +54,13 @@ return [
         'require_email_verification_for_financials' => env('PROPERTYPRO_EMAIL_VERIFY_FINANCIALS', true),
         'allow_limited_dashboard_unverified'        => env('PROPERTYPRO_UNVERIFIED_DASHBOARD', true),
         'check_uncompromised_passwords'             => env('AUTH_CHECK_UNCOMPROMISED_PASSWORDS', false),
+        'registration_session_ttl_days'             => (int) env('PROPERTYPRO_REG_SESSION_TTL_DAYS', 7),
+        'agreement_versions'                        => [
+            'terms_and_conditions'      => '2026.1',
+            'privacy_policy'            => '2026.1',
+            'data_processing'           => '2026.1',
+            'agent_affiliate_agreement' => '2026.1',
+            'investor_risk_declaration' => '2026.1',
+        ],
     ],
 ];

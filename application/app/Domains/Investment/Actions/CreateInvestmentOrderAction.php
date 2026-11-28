@@ -2,6 +2,7 @@
 
 namespace App\Domains\Investment\Actions;
 
+use App\Domains\Financial\Exceptions\CurrencyMismatchException;
 use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Exceptions\InsufficientPropertyUnitsException;
 use App\Domains\Investment\Exceptions\PropertyNotInvestableException;
@@ -36,6 +37,12 @@ class CreateInvestmentOrderAction
     ): Investment {
         return DB::transaction(function () use ($user, $property, $unitsCount, $preferredModel) {
             $lockedProperty = Property::lockForUpdate()->findOrFail($property->id);
+
+            if (strtoupper((string) $lockedProperty->currency) !== 'NGN') {
+                throw new CurrencyMismatchException(
+                    "Property [{$lockedProperty->title}] currency ({$lockedProperty->currency}) is invalid; only NGN investments are supported."
+                );
+            }
 
             // 1. Separate transaction control: Assert property has legal clearance for fractional sale
             if ($lockedProperty->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {

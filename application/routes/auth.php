@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
+use App\Http\Controllers\Auth\MultiStageRegistrationController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -13,14 +14,41 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    // Investor Registration
-    Route::get('register', [RegisteredUserController::class, 'create'])
+    // Unified Multi-Stage Registration & Onboarding Wizard
+    Route::get('register', [MultiStageRegistrationController::class, 'show'])
         ->name('register');
-    Route::post('register', [RegisteredUserController::class, 'store']);
-
-    // Agent Registration
-    Route::get('register/agent', [AgentRegistrationController::class, 'create'])
+    Route::get('register/agent', [MultiStageRegistrationController::class, 'show'])
         ->name('register.agent');
+    Route::get('register/resume/{token}', [MultiStageRegistrationController::class, 'resume'])
+        ->name('register.resume');
+
+    Route::middleware('throttle:60,1')->group(function () {
+        Route::post('register/verify-referral', [MultiStageRegistrationController::class, 'verifyReferral'])
+            ->name('register.verify-referral');
+        Route::post('register/verify-bank', [MultiStageRegistrationController::class, 'verifyBank'])
+            ->name('register.verify-bank');
+        Route::post('register/stage/1', [MultiStageRegistrationController::class, 'saveStage1'])
+            ->name('register.stage.1');
+        Route::post('register/stage/2', [MultiStageRegistrationController::class, 'saveStage2'])
+            ->name('register.stage.2');
+        Route::post('register/stage/3', [MultiStageRegistrationController::class, 'saveStage3'])
+            ->name('register.stage.3');
+        Route::post('register/stage/4', [MultiStageRegistrationController::class, 'saveStage4'])
+            ->name('register.stage.4');
+        Route::post('register/kyc-upload', [MultiStageRegistrationController::class, 'uploadKycDocument'])
+            ->name('register.kyc.upload');
+        Route::delete('register/kyc-upload/{documentType}', [MultiStageRegistrationController::class, 'removeKycDocument'])
+            ->name('register.kyc.remove');
+        Route::post('register/stage/5', [MultiStageRegistrationController::class, 'saveStage5'])
+            ->name('register.stage.5');
+        Route::post('register/stage/6', [MultiStageRegistrationController::class, 'saveStage6'])
+            ->name('register.stage.6');
+        Route::post('register/submit', [MultiStageRegistrationController::class, 'submit'])
+            ->name('register.submit');
+    });
+
+    // Legacy / API direct single-step registration endpoints preserved for backward compatibility
+    Route::post('register', [RegisteredUserController::class, 'store']);
     Route::post('register/agent', [AgentRegistrationController::class, 'store']);
 
     // Authentication

@@ -23,6 +23,12 @@ const form = useForm({
     last_name: user.last_name || '',
     email: user.email || '',
     phone: user.phone || '',
+    date_of_birth: user.date_of_birth || '',
+    residential_address: user.residential_address || '',
+    state: user.state || '',
+    lga: user.lga || '',
+    city: user.city || '',
+    nationality: user.nationality || 'Nigeria',
 });
 
 const copyReferral = () => {
@@ -109,6 +115,39 @@ const copyReferral = () => {
                         autocomplete="tel"
                     />
                     <InputError class="mt-1.5" :message="form.errors.phone" />
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <InputLabel for="date_of_birth" value="Date of Birth" />
+                    <TextInput id="date_of_birth" type="date" class="mt-1 block w-full rounded-xl border-slate-300 text-xs" v-model="form.date_of_birth" />
+                    <InputError class="mt-1.5" :message="form.errors.date_of_birth" />
+                </div>
+                <div>
+                    <InputLabel for="nationality" value="Nationality" />
+                    <TextInput id="nationality" type="text" class="mt-1 block w-full rounded-xl border-slate-300 text-xs" v-model="form.nationality" />
+                    <InputError class="mt-1.5" :message="form.errors.nationality" />
+                </div>
+                <div class="md:col-span-2">
+                    <InputLabel for="residential_address" value="Residential Address" />
+                    <TextInput id="residential_address" type="text" class="mt-1 block w-full rounded-xl border-slate-300 text-xs" v-model="form.residential_address" />
+                    <InputError class="mt-1.5" :message="form.errors.residential_address" />
+                </div>
+                <div>
+                    <InputLabel for="state" value="State" />
+                    <TextInput id="state" type="text" class="mt-1 block w-full rounded-xl border-slate-300 text-xs" v-model="form.state" />
+                    <InputError class="mt-1.5" :message="form.errors.state" />
+                </div>
+                <div>
+                    <InputLabel for="lga" value="LGA" />
+                    <TextInput id="lga" type="text" class="mt-1 block w-full rounded-xl border-slate-300 text-xs" v-model="form.lga" />
+                    <InputError class="mt-1.5" :message="form.errors.lga" />
+                </div>
+                <div>
+                    <InputLabel for="city" value="City" />
+                    <TextInput id="city" type="text" class="mt-1 block w-full rounded-xl border-slate-300 text-xs" v-model="form.city" />
+                    <InputError class="mt-1.5" :message="form.errors.city" />
                 </div>
             </div>
 

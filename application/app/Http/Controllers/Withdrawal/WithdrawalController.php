@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Withdrawal;
 
+use App\Domains\Financial\Exceptions\CurrencyMismatchException;
 use App\Domains\Financial\Models\Currency;
 use App\Domains\Financial\Models\LedgerAccount;
 use App\Domains\Financial\Models\WithdrawalConfiguration;
 use App\Domains\Withdrawal\Actions\RequestWithdrawalAction;
 use App\Domains\Withdrawal\Enums\PayoutMethod;
 use App\Domains\Withdrawal\Enums\WithdrawalStatus;
+use App\Domains\Withdrawal\Exceptions\InsufficientAvailableBalanceException;
+use App\Domains\Withdrawal\Exceptions\MinimumWithdrawalThresholdException;
+use App\Domains\Withdrawal\Exceptions\MonthlyWithdrawalLimitExceededException;
 use App\Domains\Withdrawal\Models\WithdrawalRequest;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -33,8 +37,8 @@ class WithdrawalController extends Controller
             ->latest()
             ->paginate(10);
 
-        // 2. Multi-Currency Configurations & Balances
-        $currencies = Currency::where('is_enabled', true)->get();
+        // 2. NGN Operating Configuration & Balance
+        $currencies = Currency::where('is_enabled', true)->where('code', 'NGN')->get();
         $currencyPolicies = $currencies->map(function ($curr) use ($user) {
             $accountNumber = "WALLET-U{$user->id}-{$curr->code}";
             $account = LedgerAccount::where('account_number', $accountNumber)->first();
@@ -72,20 +76,24 @@ class WithdrawalController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'currency'       => ['required', 'string', 'size:3', 'exists:currencies,code'],
+            'currency'       => ['required', 'string', 'in:NGN', 'exists:currencies,code'],
             'amount'         => ['required', 'numeric', 'min:0.01'],
             'payout_method'  => ['required', 'string', 'in:bank_wire,paystack_transfer,ach'],
             'payout_details' => ['required', 'array'],
         ]);
 
-        $this->requestAction->execute(
-            $request->user(),
-            $validated['currency'],
-            (float) $validated['amount'],
-            PayoutMethod::from($validated['payout_method']),
-            $validated['payout_details']
-        );
+        try {
+            $this->requestAction->execute(
+                $request->user(),
+                $validated['currency'],
+                (float) $validated['amount'],
+                PayoutMethod::from($validated['payout_method']),
+                $validated['payout_details']
+            );
 
-        return back()->with('success', 'Your withdrawal request has been submitted and balance reserved pending review.');
+            return back()->with('success', 'Your withdrawal request has been submitted and balance reserved pending review.');
+        } catch (MinimumWithdrawalThresholdException|MonthlyWithdrawalLimitExceededException|InsufficientAvailableBalanceException|CurrencyMismatchException $e) {
+            return back()->withErrors(['amount' => $e->getMessage()]);
+        }
     }
 }

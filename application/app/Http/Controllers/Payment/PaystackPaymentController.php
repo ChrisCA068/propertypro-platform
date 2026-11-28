@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Payment;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
+use App\Domains\Payment\Exceptions\InvalidPaymentStateException;
+use App\Domains\Payment\Exceptions\InvalidPaymentWebhookException;
 use App\Domains\Payment\Services\PaystackGatewayService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,16 +34,47 @@ class PaystackPaymentController extends Controller
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        $callbackUrl = route('investor.portfolio');
-        $payment = $this->paystackService->initializePayment($investment, $request->user(), $callbackUrl);
+        try {
+            $callbackUrl = route('payment.paystack.callback', $investment->uuid);
+            $payment = $this->paystackService->initializePayment($investment, $request->user(), $callbackUrl);
 
-        return response()->json([
-            'status'               => 'success',
-            'paystack_reference'   => $payment->paystack_reference,
-            'paystack_access_code' => $payment->paystack_access_code,
-            'amount'               => $payment->amount,
-            'currency'             => $payment->currency,
-        ]);
+            return response()->json([
+                'status'               => 'success',
+                'paystack_reference'   => $payment->paystack_reference,
+                'paystack_access_code' => $payment->paystack_access_code,
+                'authorization_url'    => $payment->paystack_response_payload['authorization_url'] ?? null,
+                'amount'               => $payment->amount,
+                'currency'             => $payment->currency,
+            ]);
+        } catch (PropertyLegalClearanceException|InvalidPaymentStateException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+    }
+
+    /**
+     * Handle browser redirect callback from Paystack checkout and verify server-to-server.
+     */
+    public function callback(Request $request, Investment $investment): RedirectResponse
+    {
+        abort_unless($investment->user_id === $request->user()->id, 403);
+
+        $reference = (string) ($request->query('reference') ?? $request->query('trxref') ?? '');
+        if ($reference === '') {
+            return redirect()->route('investor.checkout', $investment->uuid)
+                ->withErrors(['payment' => 'Missing Paystack transaction reference in callback.']);
+        }
+
+        try {
+            $this->paystackService->verifyAndSettleFromCallback($reference, $investment, $request->user());
+
+            return redirect()->route('investor.portfolio')
+                ->with('success', 'Paystack payment verified and units allotted to your portfolio.');
+        } catch (InvalidPaymentWebhookException $e) {
+            return redirect()->route('investor.checkout', $investment->uuid)
+                ->withErrors(['payment' => $e->getMessage()]);
+        }
     }
 
     /**

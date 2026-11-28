@@ -2,7 +2,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 
-const props = defineProps({
+defineProps({
     metrics: Object,
     actionQueue: Object,
     recentProperties: Array,
@@ -358,10 +358,12 @@ const formatDate = (dateStr) => {
                                 class="py-3 first:pt-1 last:pb-1 space-y-1"
                             >
                                 <div class="flex items-center justify-between text-xs">
-                                    <span class="font-bold text-slate-800">{{ log.event_type }}</span>
+                                    <span class="font-bold text-slate-800">{{ log.action }}</span>
                                     <span class="text-[11px] text-slate-400 font-mono">{{ formatDate(log.created_at) }}</span>
                                 </div>
-                                <p class="text-[11px] text-slate-600">{{ log.description || 'System state transition' }}</p>
+                                <p class="text-[11px] text-slate-600">
+                                    {{ log.entity_type ? `${log.entity_type.split('\\').pop()} #${log.entity_id ?? '—'}` : 'System state transition' }}
+                                </p>
                                 <span class="text-[10px] text-slate-400 font-mono">Actor: {{ log.user?.name || log.actor?.name || 'System Daemon' }}</span>
                             </div>
                         </div>

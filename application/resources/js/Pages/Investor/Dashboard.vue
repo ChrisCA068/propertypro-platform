@@ -82,13 +82,25 @@ const primaryWallet = computed(() => {
                         KYC Verified
                     </span>
                     <span
-                        v-else-if="kycStatus === 'pending'"
+                        v-else-if="kycStatus === 'pending_review'"
                         class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200"
                     >
                         <svg class="h-3.5 w-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         KYC Pending Review
+                    </span>
+                    <span
+                        v-else-if="kycStatus === 'correction_required'"
+                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200"
+                    >
+                        KYC Correction Required
+                    </span>
+                    <span
+                        v-else-if="kycStatus === 'rejected'"
+                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200"
+                    >
+                        KYC Rejected
                     </span>
                     <span
                         v-else
@@ -196,10 +208,10 @@ const primaryWallet = computed(() => {
                     />
                 </div>
 
-                <!-- Multi-Currency Wallet Overview (if multiple currencies exist) -->
+                <!-- NGN Wallet Reserve Overview (if multiple wallets exist) -->
                 <div v-if="wallets?.length > 1" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                     <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Multi-Currency Wallet Reserves</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">NGN Wallet Reserves</span>
                         <Link :href="route('withdrawals.index')" class="text-xs font-bold text-blue-600 hover:text-blue-500">
                             Withdrawal Desk &rarr;
                         </Link>
@@ -293,8 +305,8 @@ const primaryWallet = computed(() => {
                                     <div class="flex items-center gap-4">
                                         <div class="h-16 w-16 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200">
                                             <img
-                                                v-if="record.property?.media?.[0]?.external_url"
-                                                :src="record.property.media[0].external_url"
+                                                v-if="record.property?.media?.[0]?.external_url || record.property?.media?.[0]?.file_path"
+                                                :src="record.property.media[0].external_url || `/storage/${record.property.media[0].file_path}`"
                                                 :alt="record.property.title"
                                                 class="h-full w-full object-cover"
                                             />
@@ -411,8 +423,8 @@ const primaryWallet = computed(() => {
                             <div>
                                 <div class="h-48 bg-slate-100 relative overflow-hidden">
                                     <img
-                                        v-if="property.media?.[0]?.external_url"
-                                        :src="property.media[0].external_url"
+                                        v-if="property.media?.[0]?.external_url || property.media?.[0]?.file_path"
+                                        :src="property.media[0].external_url || `/storage/${property.media[0].file_path}`"
                                         :alt="property.title"
                                         class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />

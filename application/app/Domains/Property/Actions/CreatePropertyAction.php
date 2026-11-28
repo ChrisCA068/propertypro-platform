@@ -2,7 +2,9 @@
 
 namespace App\Domains\Property\Actions;
 
+use App\Domains\Financial\Exceptions\CurrencyMismatchException;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\LegalOwnership\Enums\OwnershipStructure;
 use App\Domains\Property\Enums\InvestmentModel;
 use App\Domains\Property\Enums\PropertyStatus;
@@ -47,6 +49,14 @@ class CreatePropertyAction
             $availableUnits = 1;
         }
 
+        $currency = strtoupper((string) ($data['currency'] ?? 'NGN'));
+        if ($currency !== 'NGN') {
+            throw new CurrencyMismatchException("Currency [{$currency}] is not supported. All properties must be denominated in NGN.");
+        }
+
+        $requestedStatus = $data['status'] ?? PropertyStatus::DRAFT;
+        $statusValue = $requestedStatus instanceof PropertyStatus ? $requestedStatus->value : (string) $requestedStatus;
+
         $minInvestment = isset($data['min_investment_amount'])
             ? (float) $data['min_investment_amount']
             : ($pricePerUnit ?? $priceTotal);
@@ -67,8 +77,8 @@ class CreatePropertyAction
             'total_legal_ownership_percent'     => 100.000000,
             'allocated_legal_ownership_percent' => 0.000000,
             'legal_clearance_status'            => LegalClearanceStatus::PENDING_DUE_DILIGENCE,
-            'status'                            => $data['status'] ?? PropertyStatus::DRAFT,
-            'currency'                          => $data['currency'] ?? 'NGN',
+            'status'                            => $requestedStatus,
+            'currency'                          => 'NGN',
             'price_total'                       => $priceTotal,
             'price_per_unit'                    => $pricePerUnit,
             'total_units'                       => $totalUnits,
@@ -86,7 +96,7 @@ class CreatePropertyAction
             'description'                       => (string) $data['description'],
             'features'                          => $data['features'] ?? [],
             'created_by_id'                     => $creator->id,
-            'published_at'                      => ($data['status'] ?? null) === PropertyStatus::ACTIVE->value ? now() : null,
+            'published_at'                      => $statusValue === PropertyStatus::ACTIVE->value ? now() : null,
         ]);
     }
 }

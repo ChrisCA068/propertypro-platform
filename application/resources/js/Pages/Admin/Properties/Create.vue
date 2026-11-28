@@ -75,6 +75,9 @@ const submit = () => {
         <div class="py-10">
             <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
                 <form @submit.prevent="submit" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 space-y-8">
+                    <div v-if="$page.props.errors?.property" class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold">
+                        {{ $page.props.errors.property }}
+                    </div>
                     <!-- General Information -->
                     <div>
                         <h3 class="text-base font-bold text-gray-900 mb-1">General Information</h3>
@@ -142,18 +145,17 @@ const submit = () => {
                     <!-- Financial & Syndication Parameters -->
                     <div class="border-t border-gray-100 pt-8">
                         <h3 class="text-base font-bold text-gray-900 mb-1">Financial & Syndication Parameters</h3>
-                        <p class="text-xs text-gray-500 mb-6">Total valuation, unit pricing, currency, and investment limits</p>
+                        <p class="text-xs text-gray-500 mb-6">Total NGN valuation, unit pricing, and investment limits</p>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 uppercase mb-2">Currency</label>
-                                <select
-                                    v-model="form.currency"
-                                    required
-                                    class="w-full text-sm border-gray-200 rounded-xl py-2.5 px-4 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
-                                >
-                                    <option v-for="c in currencies" :key="c.code" :value="c.code">{{ c.code }} ({{ c.name }})</option>
-                                </select>
+                                <input
+                                    type="text"
+                                    value="NGN (Nigerian Naira ₦)"
+                                    readonly
+                                    class="w-full text-sm border-gray-200 bg-gray-50 text-gray-700 rounded-xl py-2.5 px-4 font-mono font-semibold"
+                                />
                             </div>
 
                             <div>

@@ -6,7 +6,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 const props = defineProps({
@@ -123,6 +123,10 @@ const filterByStatus = (statusValue) => {
                                             <div class="font-medium text-gray-800">{{ agent.agency_name || 'Individual' }}</div>
                                             <div class="text-xs text-gray-500">{{ agent.city }}, {{ agent.country }}</div>
                                             <div v-if="agent.license_number" class="text-xs text-indigo-600 font-mono">Lic: {{ agent.license_number }}</div>
+                                            <div v-if="agent.bank_name" class="text-[11px] text-slate-500 mt-0.5">
+                                                {{ agent.bank_name }} (*{{ agent.account_number_last4 || '----' }}) &bull;
+                                                <span class="font-semibold">{{ agent.bank_verification_status }}</span>
+                                            </div>
                                         </td>
                                         <td class="px-4 py-4 whitespace-nowrap">
                                             <span

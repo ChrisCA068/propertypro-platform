@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property;
 
 use App\Domains\Financial\Models\Currency;
 use App\Domains\Property\Actions\SubmitPropertyEnquiryAction;
+use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Services\PropertyDiscoveryService;
 use App\Http\Controllers\Controller;
@@ -26,7 +27,7 @@ class PropertyDiscoveryController extends Controller
     {
         $filters = $request->only(['keyword', 'city', 'property_type', 'investment_model', 'min_price', 'max_price']);
         $properties = $this->discoveryService->search($filters, 9);
-        $currencies = Currency::where('is_enabled', true)->get();
+        $currencies = Currency::where('is_enabled', true)->where('code', 'NGN')->get();
 
         return Inertia::render('Properties/Index', [
             'properties' => $properties,
@@ -40,11 +41,17 @@ class PropertyDiscoveryController extends Controller
      */
     public function show(Request $request, Property $property): Response
     {
+        $user = $request->user();
+        $isPublished = in_array($property->status, [PropertyStatus::ACTIVE, PropertyStatus::FULLY_FUNDED], true);
+        $canManage = $user && ($user->hasRole('super_admin') || $user->can('manage_properties'));
+
+        abort_unless($isPublished || $canManage, 404);
+
         $property->load('media');
 
         return Inertia::render('Properties/Show', [
-            'property' => $property,
-            'ref'      => $request->query('ref'),
+            'property'     => $property,
+            'referralCode' => $request->query('ref', ''),
         ]);
     }
 

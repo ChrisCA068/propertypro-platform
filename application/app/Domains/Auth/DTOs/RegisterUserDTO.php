@@ -13,6 +13,7 @@ class RegisterUserDTO
      * @param string $role 'investor' or 'agent'
      * @param string|null $sponsorCode
      * @param array<string, mixed> $agentDetails
+     * @param array<string, mixed> $profileDetails
      */
     public function __construct(
         public readonly string $firstName,
@@ -23,6 +24,7 @@ class RegisterUserDTO
         public readonly string $role = 'investor',
         public readonly ?string $sponsorCode = null,
         public readonly array $agentDetails = [],
+        public readonly array $profileDetails = [],
     ) {}
 
     /**
@@ -43,6 +45,7 @@ class RegisterUserDTO
             role: $role,
             sponsorCode: isset($data['ref']) && trim((string)$data['ref']) !== '' ? trim((string)$data['ref']) : null,
             agentDetails: $data['agent_details'] ?? [],
+            profileDetails: $data['profile_details'] ?? [],
         );
     }
 }

@@ -41,7 +41,7 @@ test('paystack webhook verified event allots investment and posts to double-entr
         'investment_model'       => InvestmentModel::FRACTIONAL,
         'status'                 => PropertyStatus::ACTIVE,
         'legal_clearance_status' => LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE,
-        'currency'               => 'USD',
+        'currency'               => 'NGN',
         'price_total'           => 100000.00,
         'price_per_unit'        => 1000.00,
         'total_units'           => 100,
@@ -61,7 +61,7 @@ test('paystack webhook verified event allots investment and posts to double-entr
         'investment_model' => InvestmentModel::FRACTIONAL,
         'user_id'          => $investor->id,
         'property_id'      => $property->id,
-        'currency'         => 'USD',
+        'currency'         => 'NGN',
         'units_count'      => 2,
         'unit_price'       => 1000.00,
         'total_amount'     => 2000.00,
@@ -80,7 +80,7 @@ test('paystack webhook verified event allots investment and posts to double-entr
         'data'  => [
             'reference' => $payment->paystack_reference,
             'amount'    => 200000,
-            'currency'  => 'USD',
+            'currency'  => 'NGN',
             'channel'   => 'card',
         ],
     ];
@@ -96,7 +96,7 @@ test('paystack webhook verified event allots investment and posts to double-entr
     $this->assertDatabaseHas('ledger_journal_entries', [
         'reference_type' => Investment::class,
         'reference_id'   => $investment->id,
-        'currency'       => 'USD',
+        'currency'       => 'NGN',
     ]);
 
     Event::assertDispatched(InvestmentAllottedEvent::class);
@@ -121,7 +121,7 @@ test('offline bank transfer submission creates pending verification payment and 
         'investment_model'       => InvestmentModel::FRACTIONAL,
         'status'                 => PropertyStatus::ACTIVE,
         'legal_clearance_status' => LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE,
-        'currency'               => 'USD',
+        'currency'               => 'NGN',
         'price_total'           => 50000.00,
         'price_per_unit'        => 500.00,
         'total_units'           => 100,
@@ -141,7 +141,7 @@ test('offline bank transfer submission creates pending verification payment and 
         'investment_model' => InvestmentModel::FRACTIONAL,
         'user_id'          => $investor->id,
         'property_id'      => $property->id,
-        'currency'         => 'USD',
+        'currency'         => 'NGN',
         'units_count'      => 1,
         'unit_price'       => 500.00,
         'total_amount'     => 500.00,
@@ -181,7 +181,7 @@ test('admin offline payment review verifies payment or cancels investment restor
         'investment_model'       => InvestmentModel::FRACTIONAL,
         'status'                 => PropertyStatus::ACTIVE,
         'legal_clearance_status' => LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE,
-        'currency'               => 'USD',
+        'currency'               => 'NGN',
         'price_total'           => 100000.00,
         'price_per_unit'        => 1000.00,
         'total_units'           => 100,
@@ -201,11 +201,11 @@ test('admin offline payment review verifies payment or cancels investment restor
         'investment_model' => InvestmentModel::FRACTIONAL,
         'user_id'          => $investor->id,
         'property_id'      => $property->id,
-        'currency'         => 'USD',
+        'currency'         => 'NGN',
         'units_count'      => 2,
         'unit_price'       => 1000.00,
         'total_amount'     => 2000.00,
-        'status'           => InvestmentStatus::ESCROW_HELD,
+        'status'           => InvestmentStatus::PENDING_PAYMENT,
     ]);
 
     $receipt1 = UploadedFile::fake()->create('wire1.pdf', 100, 'application/pdf');
@@ -236,11 +236,11 @@ test('admin offline payment review verifies payment or cancels investment restor
         'investment_model' => InvestmentModel::FRACTIONAL,
         'user_id'          => $investor->id,
         'property_id'      => $property->id,
-        'currency'         => 'USD',
+        'currency'         => 'NGN',
         'units_count'      => 3,
         'unit_price'       => 1000.00,
         'total_amount'     => 3000.00,
-        'status'           => InvestmentStatus::ESCROW_HELD,
+        'status'           => InvestmentStatus::PENDING_PAYMENT,
     ]);
     // Simulate property had 10 - 3 = 7 available units
     $property->update(['available_units' => 7]);

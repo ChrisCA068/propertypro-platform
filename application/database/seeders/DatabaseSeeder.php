@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             CurrencySeeder::class,
             FinancialConfigurationSeeder::class,
+            KycRequirementSeeder::class,
         ]);
     }
 }

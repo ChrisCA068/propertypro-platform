@@ -44,13 +44,25 @@ const user = computed(() => usePage().props.auth.user || {});
                         KYC Verified
                     </span>
                     <span
-                        v-else-if="user.kyc_status === 'pending'"
+                        v-else-if="user.kyc_status === 'pending_review'"
                         class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200"
                     >
                         <svg class="h-3.5 w-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         KYC Pending Review
+                    </span>
+                    <span
+                        v-else-if="user.kyc_status === 'correction_required'"
+                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200"
+                    >
+                        KYC Correction Required
+                    </span>
+                    <span
+                        v-else-if="user.kyc_status === 'rejected'"
+                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200"
+                    >
+                        KYC Rejected
                     </span>
                     <span
                         v-else
@@ -60,6 +72,12 @@ const user = computed(() => usePage().props.auth.user || {});
                     </span>
 
                     <StatusBadge :status="user.account_status" size="sm" />
+                    <Link
+                        :href="route('kyc.index')"
+                        class="px-3 py-1 rounded-full text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition"
+                    >
+                        KYC Center
+                    </Link>
                 </div>
             </div>
         </template>

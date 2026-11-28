@@ -2,9 +2,15 @@
 
 namespace App\Domains\Property\Actions;
 
+use App\Domains\Investment\Enums\InvestmentStatus;
+use App\Domains\Investment\Models\Investment;
+use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
+use App\Domains\LegalOwnership\Enums\OwnershipStatus;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
+use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Models\Property;
+use Illuminate\Support\Facades\DB;
 
 class UpdatePropertyAction
 {
@@ -55,14 +61,47 @@ class UpdatePropertyAction
             'features',
         ];
 
-        $updateData = array_intersect_key($data, array_flip($fillable));
+        return DB::transaction(function () use ($property, $data, $fillable) {
+            $lockedProperty = Property::lockForUpdate()->findOrFail($property->id);
+            $updateData = array_intersect_key($data, array_flip($fillable));
 
-        if (isset($updateData['status']) && $updateData['status'] === PropertyStatus::ACTIVE->value && ! $property->published_at) {
-            $updateData['published_at'] = now();
-        }
+            // Normalize status enum or string
+            $proposedStatusValue = $lockedProperty->status?->value;
+            if (isset($updateData['status'])) {
+                $proposedStatusValue = $updateData['status'] instanceof PropertyStatus
+                    ? $updateData['status']->value
+                    : (string) $updateData['status'];
+            }
 
-        $property->update($updateData);
+            // Protect committed financial/unit structure once investments or ownership records exist
+            $hasCommittedPositions = Investment::where('property_id', $lockedProperty->id)
+                ->whereIn('status', [
+                    InvestmentStatus::PENDING_PAYMENT->value,
+                    InvestmentStatus::ESCROW_HELD->value,
+                    InvestmentStatus::ALLOTTED->value,
+                    InvestmentStatus::ACTIVE->value,
+                ])->exists()
+                || PropertyOwnershipRecord::where('property_id', $lockedProperty->id)
+                    ->where('status', '!=', OwnershipStatus::TERMINATED->value)
+                    ->exists();
 
-        return $property->fresh();
+            if ($hasCommittedPositions) {
+                unset(
+                    $updateData['currency'],
+                    $updateData['price_total'],
+                    $updateData['price_per_unit'],
+                    $updateData['total_units'],
+                    $updateData['available_units']
+                );
+            }
+
+            if ($proposedStatusValue === PropertyStatus::ACTIVE->value && ! $lockedProperty->published_at) {
+                $updateData['published_at'] = now();
+            }
+
+            $lockedProperty->update($updateData);
+
+            return $lockedProperty->fresh();
+        });
     }
 }

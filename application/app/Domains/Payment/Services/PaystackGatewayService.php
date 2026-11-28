@@ -3,11 +3,13 @@
 namespace App\Domains\Payment\Services;
 
 use App\Domains\Investment\Actions\CompleteInvestmentPaymentAction;
+use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Payment\Enums\PaymentMethod;
 use App\Domains\Payment\Enums\PaymentStatus;
+use App\Domains\Payment\Exceptions\InvalidPaymentStateException;
 use App\Domains\Payment\Exceptions\InvalidPaymentWebhookException;
 use App\Domains\Payment\Models\Payment;
 use App\Models\User;
@@ -26,54 +28,71 @@ class PaystackGatewayService
      */
     public function initializePayment(Investment $investment, User $user, string $callbackUrl): Payment
     {
-        $investment->loadMissing('property');
-        if ($investment->property && $investment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
-            throw new PropertyLegalClearanceException("Property [{$investment->property->title}] has not received legal clearance for fractional sale.");
-        }
+        return DB::transaction(function () use ($investment, $user, $callbackUrl) {
+            $lockedInvestment = Investment::with('property')->lockForUpdate()->findOrFail($investment->id);
 
-        $reference = 'PPRO-' . $investment->id . '-' . strtoupper(Str::random(10));
-        $idempotencyKey = hash('sha256', "paystack-init-{$investment->id}-{$user->id}-{$reference}");
-
-        $payment = Payment::create([
-            'uuid'               => (string) Str::uuid(),
-            'investment_id'      => $investment->id,
-            'user_id'            => $user->id,
-            'method'             => PaymentMethod::PAYSTACK,
-            'currency'           => $investment->currency,
-            'amount'             => $investment->total_amount,
-            'status'             => PaymentStatus::INITIATED,
-            'idempotency_key'    => $idempotencyKey,
-            'paystack_reference' => $reference,
-        ]);
-
-        $secretKey = config('services.paystack.secret_key');
-
-        if ($secretKey && ! app()->environment('testing')) {
-            $amountInSubunits = (int) round($investment->total_amount * 100);
-
-            $response = Http::withToken($secretKey)
-                ->post('https://api.paystack.co/transaction/initialize', [
-                    'email'        => $user->email,
-                    'amount'       => $amountInSubunits,
-                    'currency'     => $investment->currency,
-                    'reference'    => $reference,
-                    'callback_url' => $callbackUrl,
-                    'metadata'     => [
-                        'investment_id' => $investment->id,
-                        'user_id'       => $user->id,
-                    ],
-                ]);
-
-            if ($response->successful()) {
-                $data = $response->json('data');
-                $payment->update([
-                    'paystack_access_code'      => $data['access_code'] ?? null,
-                    'paystack_response_payload' => $data,
-                ]);
+            if ($lockedInvestment->property && $lockedInvestment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+                throw new PropertyLegalClearanceException("Property [{$lockedInvestment->property->title}] has not received legal clearance for fractional sale.");
             }
-        }
 
-        return $payment;
+            if ($lockedInvestment->status !== InvestmentStatus::PENDING_PAYMENT) {
+                throw new InvalidPaymentStateException(
+                    "Investment order is in '{$lockedInvestment->status->value}' state and cannot initiate online payment."
+                );
+            }
+
+            if ($lockedInvestment->reserved_until && $lockedInvestment->reserved_until->isPast()) {
+                throw new InvalidPaymentStateException(
+                    'Investment reservation window has expired. Please create a new investment order.'
+                );
+            }
+
+            $reference = 'PPRO-' . $lockedInvestment->id . '-' . strtoupper(Str::random(10));
+            $idempotencyKey = hash('sha256', "paystack-init-{$lockedInvestment->id}-{$user->id}-{$reference}");
+
+            $payment = Payment::create([
+                'uuid'               => (string) Str::uuid(),
+                'investment_id'      => $lockedInvestment->id,
+                'user_id'            => $user->id,
+                'method'             => PaymentMethod::PAYSTACK,
+                'currency'           => 'NGN',
+                'amount'             => $lockedInvestment->total_amount,
+                'status'             => PaymentStatus::INITIATED,
+                'idempotency_key'    => $idempotencyKey,
+                'paystack_reference' => $reference,
+            ]);
+
+            $secretKey = config('services.paystack.secret_key');
+
+            if ($secretKey && ! app()->environment('testing')) {
+                $amountInSubunits = (int) round($lockedInvestment->total_amount * 100);
+                $baseUrl = rtrim((string) config('services.paystack.payment_url', 'https://api.paystack.co'), '/');
+
+                $response = Http::withToken($secretKey)
+                    ->timeout(15)
+                    ->post("{$baseUrl}/transaction/initialize", [
+                        'email'        => $user->email,
+                        'amount'       => $amountInSubunits,
+                        'currency'     => 'NGN',
+                        'reference'    => $reference,
+                        'callback_url' => $callbackUrl,
+                        'metadata'     => [
+                            'investment_id' => $lockedInvestment->id,
+                            'user_id'       => $user->id,
+                        ],
+                    ]);
+
+                if ($response->successful()) {
+                    $data = $response->json('data');
+                    $payment->update([
+                        'paystack_access_code'      => $data['access_code'] ?? null,
+                        'paystack_response_payload' => $data,
+                    ]);
+                }
+            }
+
+            return $payment;
+        });
     }
 
     /**
@@ -101,19 +120,55 @@ class PaystackGatewayService
     {
         $secret = config('services.paystack.secret_key');
         if (! $secret) {
-            // In local/testing environments without secret key, return trusted mock
-            return ['status' => true, 'data' => ['status' => 'success']];
+            if (app()->environment('testing')) {
+                return ['status' => true, 'data' => ['status' => 'success']];
+            }
+
+            throw new InvalidPaymentWebhookException('Paystack secret key is not configured.');
         }
+
+        $baseUrl = rtrim((string) config('services.paystack.payment_url', 'https://api.paystack.co'), '/');
 
         $response = Http::withToken($secret)
             ->timeout(10)
-            ->get("https://api.paystack.co/transaction/verify/{$reference}");
+            ->get("{$baseUrl}/transaction/verify/{$reference}");
 
         if (! $response->successful()) {
             throw new InvalidPaymentWebhookException("Paystack server-to-server verification failed for reference [{$reference}].");
         }
 
         return $response->json();
+    }
+
+    /**
+     * Verifies a Paystack transaction reference server-to-server from browser callback
+     * and settles the payment idempotently.
+     */
+    public function verifyAndSettleFromCallback(string $reference, Investment $investment, User $user): Payment
+    {
+        $payment = Payment::where('paystack_reference', $reference)
+            ->where('investment_id', $investment->id)
+            ->where('user_id', $user->id)
+            ->firstOrFail();
+
+        if ($payment->status === PaymentStatus::VERIFIED) {
+            return $payment;
+        }
+
+        $upstream = $this->verifyTransactionWithPaystack($reference);
+        if (($upstream['status'] ?? false) !== true || ($upstream['data']['status'] ?? '') !== 'success') {
+            throw new InvalidPaymentWebhookException('Paystack transaction could not be verified as successful.');
+        }
+
+        $data = $upstream['data'];
+        $data['reference'] = $data['reference'] ?? $reference;
+        $data['amount'] = $data['amount'] ?? (int) round($payment->amount * 100);
+        $data['currency'] = $data['currency'] ?? $payment->currency;
+
+        return $this->handleWebhook([
+            'event' => 'charge.success',
+            'data'  => $data,
+        ]);
     }
 
     /**
@@ -182,11 +237,11 @@ class PaystackGatewayService
                     );
                 }
 
-                // 5. Validate Currency Match
+                // 5. Validate Currency Match (strictly NGN)
                 $receivedCurrency = strtoupper($data['currency'] ?? '');
                 $expectedCurrency = strtoupper($payment->currency);
 
-                if ($receivedCurrency !== $expectedCurrency) {
+                if ($receivedCurrency !== $expectedCurrency || $receivedCurrency !== 'NGN') {
                     $payment->update([
                         'status'                    => PaymentStatus::FAILED,
                         'paystack_response_payload' => $data,

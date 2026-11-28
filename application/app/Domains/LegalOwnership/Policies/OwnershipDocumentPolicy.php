@@ -12,8 +12,8 @@ class OwnershipDocumentPolicy
      */
     public function view(User $user, OwnershipDocument $document): bool
     {
-        // Super Admins, Compliance Officers, and authorized legal personnel have access
-        if ($user->hasRole('super_admin') || $user->can('audit_financial_ledger') || $user->can('verify_kyc')) {
+        // Super Admins, Compliance Officers, and authorized property/legal personnel have access
+        if ($user->hasRole('super_admin') || $user->can('view_audit_logs') || $user->can('review_kyc') || $user->can('manage_properties')) {
             return true;
         }
 

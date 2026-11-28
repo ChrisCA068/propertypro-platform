@@ -197,12 +197,12 @@ const leadColumns = [
                     </div>
                 </div>
 
-                <!-- 2. Multi-Currency Commission Ledgers -->
+                <!-- 2. NGN Commission Ledger -->
                 <div class="space-y-4">
                     <div class="flex items-center justify-between">
                         <div>
-                            <h2 class="text-base font-bold text-slate-900 tracking-tight">Commission Balances by Operating Currency</h2>
-                            <p class="text-xs text-slate-500">Strictly segregated multi-currency wallet balances verified against double-entry journal entries.</p>
+                            <h2 class="text-base font-bold text-slate-900 tracking-tight">NGN Commission Ledger</h2>
+                            <p class="text-xs text-slate-500">Segregated NGN wallet balance verified against double-entry journal entries.</p>
                         </div>
                     </div>
 
@@ -398,7 +398,6 @@ const leadColumns = [
                                         v-for="(link, idx) in commissions.links"
                                         :key="idx"
                                         :href="link.url"
-                                        v-html="link.label"
                                         :class="[
                                             'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
                                             link.active
@@ -407,7 +406,7 @@ const leadColumns = [
                                                     ? 'text-slate-700 hover:bg-slate-100 border border-slate-200'
                                                     : 'text-slate-300 pointer-events-none'
                                         ]"
-                                    />
+                                    ><span v-html="link.label" /></Component>
                                 </div>
                             </div>
                         </FinCard>
@@ -492,7 +491,6 @@ const leadColumns = [
                                         v-for="(link, idx) in networkMembers.links"
                                         :key="idx"
                                         :href="link.url"
-                                        v-html="link.label"
                                         :class="[
                                             'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
                                             link.active
@@ -501,7 +499,7 @@ const leadColumns = [
                                                     ? 'text-slate-700 hover:bg-slate-100 border border-slate-200'
                                                     : 'text-slate-300 pointer-events-none'
                                         ]"
-                                    />
+                                    ><span v-html="link.label" /></Component>
                                 </div>
                             </div>
                         </FinCard>
@@ -528,7 +526,7 @@ const leadColumns = [
                                     </td>
                                     <td class="px-6 py-4">
                                         <div class="font-semibold text-slate-800">{{ lead.property?.title || 'General Influx' }}</div>
-                                        <div class="text-[10px] text-slate-400 font-mono">{{ lead.property?.city || 'Nigeria' }}</div>
+                                        <div class="text-[10px] text-slate-400 font-mono">{{ lead.property?.location_city || 'Nigeria' }}</div>
                                     </td>
                                     <td class="px-6 py-4 text-slate-600 text-xs">
                                         <p class="line-clamp-2 max-w-md">{{ lead.message || 'No additional notes provided.' }}</p>
@@ -556,7 +554,6 @@ const leadColumns = [
                                         v-for="(link, idx) in assignedLeads.links"
                                         :key="idx"
                                         :href="link.url"
-                                        v-html="link.label"
                                         :class="[
                                             'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
                                             link.active
@@ -565,7 +562,7 @@ const leadColumns = [
                                                     ? 'text-slate-700 hover:bg-slate-100 border border-slate-200'
                                                     : 'text-slate-300 pointer-events-none'
                                         ]"
-                                    />
+                                    ><span v-html="link.label" /></Component>
                                 </div>
                             </div>
                         </FinCard>

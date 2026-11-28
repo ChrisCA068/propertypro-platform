@@ -44,10 +44,11 @@ return new class extends Migration
                 $lastName = isset($parts[1]) && trim($parts[1]) !== '' ? trim($parts[1]) : 'Member';
 
                 // Collision-resistant referral code generation within migration scope
+                $maxAlphabetIndex = strlen($alphabet) - 1;
                 do {
                     $code = '';
                     for ($i = 0; $i < 8; $i++) {
-                        $code .= $alphabet[random_int(0, 31)];
+                        $code .= $alphabet[random_int(0, $maxAlphabetIndex)];
                     }
                 } while (isset($reservedCodes[$code]));
 

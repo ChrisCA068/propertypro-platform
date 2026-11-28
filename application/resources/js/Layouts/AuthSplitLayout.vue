@@ -61,7 +61,7 @@ defineProps({
                     </div>
                     <div class="flex items-center gap-3 text-xs text-slate-300">
                         <span class="h-6 w-6 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">✓</span>
-                        <span>Audited Multi-Currency Ledgers with Zero Mock Balances</span>
+                        <span>Audited NGN Double-Entry Ledgers with Zero Mock Balances</span>
                     </div>
                 </div>
             </div>
@@ -117,7 +117,7 @@ defineProps({
                 <div class="flex items-center justify-center gap-2">
                     <span>🔒 Protected access to your PropertyPro account.</span>
                     <span>•</span>
-                    <span>Multi-Currency Infrastructure</span>
+                    <span>NGN Financial Infrastructure</span>
                 </div>
                 <p>Double-Entry Ledger Verified Real Estate Platform</p>
             </div>

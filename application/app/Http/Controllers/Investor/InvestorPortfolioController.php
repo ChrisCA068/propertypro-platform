@@ -27,8 +27,8 @@ class InvestorPortfolioController extends Controller
             ->latest()
             ->get();
 
-        // 2. Multi-Currency Wallet Balances
-        $currencies = Currency::where('is_enabled', true)->get();
+        // 2. NGN Wallet Balance
+        $currencies = Currency::where('is_enabled', true)->where('code', 'NGN')->get();
         $wallets = $currencies->map(function ($curr) use ($user) {
             $accountNumber = "WALLET-U{$user->id}-{$curr->code}";
             $account = LedgerAccount::where('account_number', $accountNumber)->first();

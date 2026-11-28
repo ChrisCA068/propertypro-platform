@@ -32,7 +32,7 @@ test('creating fractional investment order pessimistically decrements units and 
         'investment_model'       => InvestmentModel::FRACTIONAL,
         'status'                 => PropertyStatus::ACTIVE,
         'legal_clearance_status' => LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE,
-        'currency'               => 'USD',
+        'currency'               => 'NGN',
         'price_total'           => 10000.00,
         'price_per_unit'        => 1000.00,
         'total_units'           => 10,
@@ -80,7 +80,7 @@ test('process capital gains exit distributes net proceeds according to ownership
         'property_type'         => PropertyType::RESIDENTIAL,
         'investment_model'      => InvestmentModel::FRACTIONAL,
         'status'                => PropertyStatus::ACTIVE,
-        'currency'              => 'USD',
+        'currency'              => 'NGN',
         'price_total'           => 100000.00,
         'price_per_unit'        => 1000.00,
         'total_units'           => 100,
@@ -101,7 +101,7 @@ test('process capital gains exit distributes net proceeds according to ownership
         'investment_model' => InvestmentModel::FRACTIONAL,
         'user_id'          => $investorA->id,
         'property_id'      => $property->id,
-        'currency'         => 'USD',
+        'currency'         => 'NGN',
         'units_count'      => 60,
         'unit_price'       => 1000.00,
         'total_amount'     => 60000.00,
@@ -114,7 +114,7 @@ test('process capital gains exit distributes net proceeds according to ownership
         'investment_model' => InvestmentModel::FRACTIONAL,
         'user_id'          => $investorB->id,
         'property_id'      => $property->id,
-        'currency'         => 'USD',
+        'currency'         => 'NGN',
         'units_count'      => 40,
         'unit_price'       => 1000.00,
         'total_amount'     => 40000.00,
@@ -153,8 +153,8 @@ test('process capital gains exit distributes net proceeds according to ownership
 
     // Verify double-entry ledger balance credited to user wallets
     $ledgerService = app(\App\Domains\Financial\Services\LedgerService::class);
-    $walletA = $ledgerService->getOrCreateUserWallet($investorA, 'USD');
-    $walletB = $ledgerService->getOrCreateUserWallet($investorB, 'USD');
+    $walletA = $ledgerService->getOrCreateUserWallet($investorA, 'NGN');
+    $walletB = $ledgerService->getOrCreateUserWallet($investorB, 'NGN');
 
     expect($walletA->getBalance())->toBe(84000.00)
         ->and($walletB->getBalance())->toBe(56000.00);

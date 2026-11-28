@@ -186,31 +186,58 @@ class ProcessCapitalGainsExitAction
 
             // 7. Settle Proceeds to Investors based on Ownership Register or Allotted Investments
             if ($ownershipRecords->isNotEmpty()) {
+                $recordSettlements = [];
+                $sumNetProceeds = 0.00;
                 foreach ($ownershipRecords as $record) {
                     $share = (float) $record->ownership_percentage / 100.0;
-                    $allocatedValuation = round($exitValuation * $share, 2);
-                    $allocatedGainLoss  = round($grossGainOrLoss * $share, 2);
-                    $allocatedExpenses  = round($totalExpenses * $share, 2);
-                    $allocatedTaxes     = round($totalTaxes * $share, 2);
-                    $netProceeds        = round($netDistributableProceeds * $share, 2);
+                    $netProceeds = max(0.00, round($netDistributableProceeds * $share, 2));
+                    $sumNetProceeds = round($sumNetProceeds + $netProceeds, 2);
+                    $recordSettlements[] = [
+                        'record'             => $record,
+                        'allocatedValuation' => round($exitValuation * $share, 2),
+                        'allocatedGainLoss'  => round($grossGainOrLoss * $share, 2),
+                        'allocatedExpenses'  => round($totalExpenses * $share, 2),
+                        'allocatedTaxes'     => round($totalTaxes * $share, 2),
+                        'netProceeds'        => $netProceeds,
+                    ];
+                }
 
-                    $userWallet = $this->ledgerService->getOrCreateUserWallet($record->investor, $currency);
+                // Reconcile fractional rounding remainder onto the first positive settlement when net pool > 0
+                if ($netDistributableProceeds > 0.00 && count($recordSettlements) > 0) {
+                    $delta = round($netDistributableProceeds - $sumNetProceeds, 2);
+                    if (abs($delta) > 0 && abs($delta) <= 0.05) {
+                        $recordSettlements[0]['netProceeds'] = max(0.00, round($recordSettlements[0]['netProceeds'] + $delta, 2));
+                    }
+                }
 
-                    $journalEntry = $this->ledgerService->post(
-                        $currency,
-                        "Legal Exit Settlement for {$lockedProperty->title} (Cert: {$record->certificate_number})",
-                        [
-                            ['account' => $liquidationClearing, 'direction' => PostingDirection::DEBIT, 'amount' => $netProceeds],
-                            ['account' => $userWallet, 'direction' => PostingDirection::CREDIT, 'amount' => $netProceeds],
-                        ],
-                        PropertyExit::class,
-                        $propertyExit->id,
-                        $admin
-                    );
+                foreach ($recordSettlements as $item) {
+                    $record = $item['record'];
+                    $allocatedValuation = $item['allocatedValuation'];
+                    $allocatedGainLoss  = $item['allocatedGainLoss'];
+                    $allocatedExpenses  = $item['allocatedExpenses'];
+                    $allocatedTaxes     = $item['allocatedTaxes'];
+                    $netProceeds        = $item['netProceeds'];
 
-                    $acqAmount          = (float) $record->acquisition_value;
-                    $returnOfCapital    = min($netProceeds, $acqAmount);
-                    $netGainOrLoss      = round($netProceeds - $acqAmount, 2);
+                    $journalEntry = null;
+                    if ($netProceeds > 0.00) {
+                        $userWallet = $this->ledgerService->getOrCreateUserWallet($record->investor, $currency);
+
+                        $journalEntry = $this->ledgerService->post(
+                            $currency,
+                            "Legal Exit Settlement for {$lockedProperty->title} (Cert: {$record->certificate_number})",
+                            [
+                                ['account' => $liquidationClearing, 'direction' => PostingDirection::DEBIT, 'amount' => $netProceeds],
+                                ['account' => $userWallet, 'direction' => PostingDirection::CREDIT, 'amount' => $netProceeds],
+                            ],
+                            PropertyExit::class,
+                            $propertyExit->id,
+                            $admin
+                        );
+                    }
+
+                    $acqAmount       = (float) $record->acquisition_value;
+                    $returnOfCapital = min($netProceeds, $acqAmount);
+                    $netGainOrLoss   = round($netProceeds - $acqAmount, 2);
 
                     InvestmentExitSettlement::create([
                         'uuid'                      => (string) Str::uuid(),
@@ -231,7 +258,7 @@ class ProcessCapitalGainsExitAction
                         'allocated_taxes'           => $allocatedTaxes,
                         'fees_deductions'           => round($allocatedExpenses + $allocatedTaxes, 2),
                         'net_proceeds_payable'      => $netProceeds,
-                        'ledger_journal_entry_id'   => $journalEntry->id,
+                        'ledger_journal_entry_id'   => $journalEntry?->id,
                         'settled_at'                => now(),
                     ]);
 
@@ -266,34 +293,62 @@ class ProcessCapitalGainsExitAction
                 }
             } else {
                 // Fallback for direct investment orders
+                $invSettlements = [];
+                $sumNetProceeds = 0.00;
                 foreach ($investments as $inv) {
                     $ownershipPercentage = $totalAcquisition > 0
                         ? round((float) $inv->total_amount / $totalAcquisition, 6)
                         : 1.00;
 
-                    $grossProceeds     = round($exitValuation * $ownershipPercentage, 2);
-                    $allocatedGainLoss = round($grossGainOrLoss * $ownershipPercentage, 2);
-                    $allocatedExpenses = round($totalExpenses * $ownershipPercentage, 2);
-                    $allocatedTaxes    = round($totalTaxes * $ownershipPercentage, 2);
-                    $netProceeds       = round($netDistributableProceeds * $ownershipPercentage, 2);
+                    $netProceeds = max(0.00, round($netDistributableProceeds * $ownershipPercentage, 2));
+                    $sumNetProceeds = round($sumNetProceeds + $netProceeds, 2);
+                    $invSettlements[] = [
+                        'inv'                => $inv,
+                        'ownershipPercentage'=> $ownershipPercentage,
+                        'grossProceeds'      => round($exitValuation * $ownershipPercentage, 2),
+                        'allocatedGainLoss'  => round($grossGainOrLoss * $ownershipPercentage, 2),
+                        'allocatedExpenses'  => round($totalExpenses * $ownershipPercentage, 2),
+                        'allocatedTaxes'     => round($totalTaxes * $ownershipPercentage, 2),
+                        'netProceeds'        => $netProceeds,
+                    ];
+                }
 
-                    $userWallet = $this->ledgerService->getOrCreateUserWallet($inv->user, $currency);
+                if ($netDistributableProceeds > 0.00 && count($invSettlements) > 0) {
+                    $delta = round($netDistributableProceeds - $sumNetProceeds, 2);
+                    if (abs($delta) > 0 && abs($delta) <= 0.05) {
+                        $invSettlements[0]['netProceeds'] = max(0.00, round($invSettlements[0]['netProceeds'] + $delta, 2));
+                    }
+                }
 
-                    $journalEntry = $this->ledgerService->post(
-                        $currency,
-                        "Capital Gain Exit Settlement for {$lockedProperty->title} (Inv #{$inv->id})",
-                        [
-                            ['account' => $liquidationClearing, 'direction' => PostingDirection::DEBIT, 'amount' => $netProceeds],
-                            ['account' => $userWallet, 'direction' => PostingDirection::CREDIT, 'amount' => $netProceeds],
-                        ],
-                        PropertyExit::class,
-                        $propertyExit->id,
-                        $admin
-                    );
+                foreach ($invSettlements as $item) {
+                    $inv = $item['inv'];
+                    $ownershipPercentage = $item['ownershipPercentage'];
+                    $grossProceeds     = $item['grossProceeds'];
+                    $allocatedGainLoss = $item['allocatedGainLoss'];
+                    $allocatedExpenses = $item['allocatedExpenses'];
+                    $allocatedTaxes    = $item['allocatedTaxes'];
+                    $netProceeds       = $item['netProceeds'];
 
-                    $acqAmount          = (float) $inv->total_amount;
-                    $returnOfCapital    = min($netProceeds, $acqAmount);
-                    $netGainOrLoss      = round($netProceeds - $acqAmount, 2);
+                    $journalEntry = null;
+                    if ($netProceeds > 0.00) {
+                        $userWallet = $this->ledgerService->getOrCreateUserWallet($inv->user, $currency);
+
+                        $journalEntry = $this->ledgerService->post(
+                            $currency,
+                            "Capital Gain Exit Settlement for {$lockedProperty->title} (Inv #{$inv->id})",
+                            [
+                                ['account' => $liquidationClearing, 'direction' => PostingDirection::DEBIT, 'amount' => $netProceeds],
+                                ['account' => $userWallet, 'direction' => PostingDirection::CREDIT, 'amount' => $netProceeds],
+                            ],
+                            PropertyExit::class,
+                            $propertyExit->id,
+                            $admin
+                        );
+                    }
+
+                    $acqAmount       = (float) $inv->total_amount;
+                    $returnOfCapital = min($netProceeds, $acqAmount);
+                    $netGainOrLoss   = round($netProceeds - $acqAmount, 2);
 
                     InvestmentExitSettlement::create([
                         'uuid'                      => (string) Str::uuid(),
@@ -312,7 +367,7 @@ class ProcessCapitalGainsExitAction
                         'allocated_taxes'           => $allocatedTaxes,
                         'fees_deductions'           => round($allocatedExpenses + $allocatedTaxes, 2),
                         'net_proceeds_payable'      => $netProceeds,
-                        'ledger_journal_entry_id'   => $journalEntry->id,
+                        'ledger_journal_entry_id'   => $journalEntry?->id,
                         'settled_at'                => now(),
                     ]);
 

@@ -12,18 +12,19 @@ beforeEach(function () {
     $this->seed(CurrencySeeder::class);
 });
 
-test('currency seeder creates supported currencies with ngn as default reporting currency', function () {
-    expect(Currency::count())->toBe(4);
+test('currency seeder creates ngn as the sole supported reporting currency', function () {
+    expect(Currency::count())->toBe(1);
 
     $ngn = Currency::find('NGN');
     expect($ngn)->not->toBeNull()
         ->and($ngn->is_default_reporting)->toBeTrue()
-        ->and($ngn->symbol)->toBe('₦');
+        ->and($ngn->is_enabled)->toBeTrue()
+        ->and($ngn->symbol)->toBe('₦')
+        ->and($ngn->decimal_places)->toBe(2);
 
-    $usd = Currency::find('USD');
-    expect($usd)->not->toBeNull()
-        ->and($usd->is_default_reporting)->toBeFalse()
-        ->and($usd->decimal_places)->toBe(2);
+    expect(Currency::find('USD'))->toBeNull()
+        ->and(Currency::find('GBP'))->toBeNull()
+        ->and(Currency::find('EUR'))->toBeNull();
 });
 
 test('super admin can publish versioned commission configuration', function () {
@@ -91,19 +92,11 @@ test('commission configuration throws exception when total percent exceeds safet
     ], $admin))->toThrow(CommissionPoolExceededException::class);
 });
 
-test('withdrawal configuration versioning is currency isolated', function () {
+test('withdrawal configuration versioning is ngn-only and archives previous versions', function () {
     $admin = User::factory()->create();
     $admin->assignRole('super_admin');
 
     $configService = app(ConfigurationService::class);
-
-    $usdV1 = $configService->updateWithdrawalConfiguration('USD', [
-        'min_withdrawal_amount'    => 50.00,
-        'monthly_withdrawal_limit' => 25000.00,
-        'flat_fee'                 => 10.00,
-        'percentage_fee_rate'      => 0.0100, // 1%
-        'change_reason'            => 'Initial USD policy',
-    ], $admin);
 
     $ngnV1 = $configService->updateWithdrawalConfiguration('NGN', [
         'min_withdrawal_amount'    => 10000.00,
@@ -113,23 +106,30 @@ test('withdrawal configuration versioning is currency isolated', function () {
         'change_reason'            => 'Initial NGN policy',
     ], $admin);
 
-    expect(WithdrawalConfiguration::getActiveForCurrency('USD')->id)->toBe($usdV1->id)
-        ->and(WithdrawalConfiguration::getActiveForCurrency('NGN')->id)->toBe($ngnV1->id);
+    expect(WithdrawalConfiguration::getActiveForCurrency('NGN')->id)->toBe($ngnV1->id);
 
-    // Update USD to v2
-    $usdV2 = $configService->updateWithdrawalConfiguration('USD', [
-        'min_withdrawal_amount'    => 100.00,
-        'monthly_withdrawal_limit' => 50000.00,
-        'flat_fee'                 => 15.00,
-        'percentage_fee_rate'      => 0.0080,
-        'change_reason'            => 'Lower percentage fee for high volume',
+    // Non-NGN withdrawal configurations are rejected
+    expect(fn () => $configService->updateWithdrawalConfiguration('USD', [
+        'min_withdrawal_amount'    => 50.00,
+        'monthly_withdrawal_limit' => 25000.00,
+        'flat_fee'                 => 10.00,
+        'percentage_fee_rate'      => 0.0100,
+        'change_reason'            => 'Disallowed USD policy',
+    ], $admin))->toThrow(\App\Domains\Financial\Exceptions\CurrencyMismatchException::class);
+
+    // Update NGN to v2
+    $ngnV2 = $configService->updateWithdrawalConfiguration('NGN', [
+        'min_withdrawal_amount'    => 15000.00,
+        'monthly_withdrawal_limit' => 50000000.00,
+        'flat_fee'                 => 250.00,
+        'percentage_fee_rate'      => 0.0100,
+        'change_reason'            => 'Updated NGN schedule',
     ], $admin);
 
-    expect($usdV2->version)->toBe(2)
-        ->and($usdV1->fresh()->is_active)->toBeFalse()
-        ->and($ngnV1->fresh()->is_active)->toBeTrue() // NGN remains v1 unaffected!
-        ->and(WithdrawalConfiguration::getActiveForCurrency('USD')->id)->toBe($usdV2->id);
+    expect($ngnV2->version)->toBe(2)
+        ->and($ngnV1->fresh()->is_active)->toBeFalse()
+        ->and(WithdrawalConfiguration::getActiveForCurrency('NGN')->id)->toBe($ngnV2->id);
 
-    // Fee calculation test: $1000 withdrawal with $15 flat + 0.8% ($8) = $23.00
-    expect($usdV2->calculateFee(1000.00))->toBe(23.00);
+    // Fee calculation test: 100,000 NGN withdrawal with 250 flat + 1% (1,000) = 1,250.00
+    expect($ngnV2->calculateFee(100000.00))->toBe(1250.00);
 });

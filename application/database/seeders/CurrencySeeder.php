@@ -14,14 +14,6 @@ class CurrencySeeder extends Seeder
     {
         $currencies = [
             [
-                'code'                 => 'USD',
-                'name'                 => 'United States Dollar',
-                'symbol'               => '$',
-                'decimal_places'       => 2,
-                'is_enabled'           => true,
-                'is_default_reporting' => false,
-            ],
-            [
                 'code'                 => 'NGN',
                 'name'                 => 'Nigerian Naira',
                 'symbol'               => '₦',
@@ -29,26 +21,15 @@ class CurrencySeeder extends Seeder
                 'is_enabled'           => true,
                 'is_default_reporting' => true,
             ],
-            [
-                'code'                 => 'GBP',
-                'name'                 => 'British Pound Sterling',
-                'symbol'               => '£',
-                'decimal_places'       => 2,
-                'is_enabled'           => true,
-                'is_default_reporting' => false,
-            ],
-            [
-                'code'                 => 'EUR',
-                'name'                 => 'Euro',
-                'symbol'               => '€',
-                'decimal_places'       => 2,
-                'is_enabled'           => true,
-                'is_default_reporting' => false,
-            ],
         ];
 
+        Currency::where('code', '!=', 'NGN')->update([
+            'is_enabled'           => false,
+            'is_default_reporting' => false,
+        ]);
+
         foreach ($currencies as $curr) {
-            Currency::firstOrCreate(['code' => $curr['code']], $curr);
+            Currency::updateOrCreate(['code' => $curr['code']], $curr);
         }
     }
 }

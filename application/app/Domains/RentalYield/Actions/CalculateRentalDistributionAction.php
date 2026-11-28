@@ -161,12 +161,22 @@ class CalculateRentalDistributionAction
             $discrepancy = round($expectedAllocableNoi - $totalGrossDistributed, 2);
 
             if (abs($discrepancy) > 0 && abs($discrepancy) <= 0.05 && count($stagedSettlements) > 0) {
-                // Adjust onto the first settlement
-                $stagedSettlements[0]['gross_dividend'] = round($stagedSettlements[0]['gross_dividend'] + $discrepancy, 2);
-                $stagedSettlements[0]['net_dividend_payable'] = round($stagedSettlements[0]['gross_dividend'] - $stagedSettlements[0]['withholding_tax'], 2);
+                // Adjust onto the first settlement and keep gross - wht === net invariant exact
+                $oldGross = $stagedSettlements[0]['gross_dividend'];
+                $oldWht = $stagedSettlements[0]['withholding_tax'];
+                $oldNet = $stagedSettlements[0]['net_dividend_payable'];
 
-                $totalGrossDistributed = round($totalGrossDistributed + $discrepancy, 2);
-                $totalNetPayable = round($totalNetPayable + $discrepancy, 2);
+                $newGross = round($oldGross + $discrepancy, 2);
+                $newWht = round(($newGross * $whtRate) / 100, 2);
+                $newNet = round($newGross - $newWht, 2);
+
+                $stagedSettlements[0]['gross_dividend'] = $newGross;
+                $stagedSettlements[0]['withholding_tax'] = $newWht;
+                $stagedSettlements[0]['net_dividend_payable'] = $newNet;
+
+                $totalGrossDistributed = round($totalGrossDistributed + ($newGross - $oldGross), 2);
+                $totalTaxWithheld = round($totalTaxWithheld + ($newWht - $oldWht), 2);
+                $totalNetPayable = round($totalNetPayable + ($newNet - $oldNet), 2);
             }
 
             // Insert settlements

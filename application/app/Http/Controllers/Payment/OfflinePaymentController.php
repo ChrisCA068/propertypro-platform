@@ -6,6 +6,7 @@ use App\Domains\Investment\Models\Investment;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Payment\Actions\SubmitOfflinePaymentAction;
+use App\Domains\Payment\Exceptions\InvalidPaymentStateException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,7 +51,7 @@ class OfflinePaymentController extends Controller
                 'success',
                 'Your payment receipt has been submitted for verification. Units are reserved in escrow pending administrative clearance.'
             );
-        } catch (PropertyLegalClearanceException $e) {
+        } catch (PropertyLegalClearanceException|InvalidPaymentStateException $e) {
             return redirect()->back()->withErrors(['payment' => $e->getMessage()]);
         }
     }

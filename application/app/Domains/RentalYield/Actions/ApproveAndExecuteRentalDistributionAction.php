@@ -50,7 +50,8 @@ class ApproveAndExecuteRentalDistributionAction
 
             $property = Property::where('id', $lockedDistribution->property_id)->lockForUpdate()->firstOrFail();
 
-            $settlements = PropertyRentalSettlement::where('rental_distribution_id', $lockedDistribution->id)
+            $settlements = PropertyRentalSettlement::with('user')
+                ->where('rental_distribution_id', $lockedDistribution->id)
                 ->lockForUpdate()
                 ->get();
 
@@ -90,14 +91,10 @@ class ApproveAndExecuteRentalDistributionAction
                 'amount'    => $totalGross,
             ];
 
-            // B. Credit: Each Investor's Wallet / Equity Account (Net Dividends Payable)
+            // B. Credit: Each Investor's Canonical Wallet (WALLET-U{id}-{curr}) so dividends are immediately withdrawable
             foreach ($settlements as $settlement) {
-                $investorAccount = $this->ledgerService->getOrCreateSystemAccount(
-                    "INV-WALLET-U{$settlement->user_id}-{$currency}",
-                    "Investor Wallet (User #{$settlement->user_id} - {$currency})",
-                    AccountType::LIABILITY,
-                    $currency
-                );
+                $investorUser = $settlement->user ?? User::findOrFail($settlement->user_id);
+                $investorAccount = $this->ledgerService->getOrCreateUserWallet($investorUser, $currency);
 
                 $postings[] = [
                     'account'   => $investorAccount,

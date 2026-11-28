@@ -70,7 +70,7 @@ test('three generation commission engine calculates exact splits strictly for ap
         'property_type'         => PropertyType::RESIDENTIAL,
         'investment_model'      => InvestmentModel::FRACTIONAL,
         'status'                => PropertyStatus::ACTIVE,
-        'currency'              => 'USD',
+        'currency'              => 'NGN',
         'price_total'           => 100000.00,
         'price_per_unit'        => 1000.00,
         'min_investment_amount' => 1000.00,
@@ -88,7 +88,7 @@ test('three generation commission engine calculates exact splits strictly for ap
         'investment_model' => InvestmentModel::FRACTIONAL,
         'user_id'          => $investorD->id,
         'property_id'      => $property->id,
-        'currency'         => 'USD',
+        'currency'         => 'NGN',
         'units_count'      => 10,
         'unit_price'       => 1000.00,
         'total_amount'     => 10000.00,
@@ -155,7 +155,7 @@ test('investor sponsors and unapproved agents do not earn commissions', function
         'property_type'         => PropertyType::RESIDENTIAL,
         'investment_model'      => InvestmentModel::FRACTIONAL,
         'status'                => PropertyStatus::ACTIVE,
-        'currency'              => 'USD',
+        'currency'              => 'NGN',
         'price_total'           => 10000.00,
         'price_per_unit'        => 500.00,
         'min_investment_amount' => 500.00,
@@ -173,7 +173,7 @@ test('investor sponsors and unapproved agents do not earn commissions', function
         'investment_model' => InvestmentModel::FRACTIONAL,
         'user_id'          => $investor->id,
         'property_id'      => $property->id,
-        'currency'         => 'USD',
+        'currency'         => 'NGN',
         'units_count'      => 2,
         'unit_price'       => 500.00,
         'total_amount'     => 1000.00,
@@ -218,7 +218,7 @@ test('mature pending commissions action credits agent wallet in double-entry led
         'property_type'         => PropertyType::RESIDENTIAL,
         'investment_model'      => InvestmentModel::FRACTIONAL,
         'status'                => PropertyStatus::ACTIVE,
-        'currency'              => 'USD',
+        'currency'              => 'NGN',
         'price_total'           => 10000.00,
         'price_per_unit'        => 500.00,
         'min_investment_amount' => 500.00,
@@ -236,7 +236,7 @@ test('mature pending commissions action credits agent wallet in double-entry led
         'investment_model' => InvestmentModel::FRACTIONAL,
         'user_id'          => $investor->id,
         'property_id'      => $property->id,
-        'currency'         => 'USD',
+        'currency'         => 'NGN',
         'units_count'      => 4,
         'unit_price'       => 500.00,
         'total_amount'     => 2000.00,
@@ -251,10 +251,10 @@ test('mature pending commissions action credits agent wallet in double-entry led
         'beneficiary_id'              => $agent->id,
         'investor_id'                 => $investor->id,
         'generation_depth'            => 1,
-        'currency'                    => 'USD',
+        'currency'                    => 'NGN',
         'commission_rate_percent'     => 0.0500,
         'base_amount'                 => 2000.00,
-        'commission_amount'           => 100.00, // $100
+        'commission_amount'           => 100.00,
         'holding_period_days'         => 14,
         'hold_until'                  => now()->subHour(),
         'status'                      => CommissionStatus::PENDING_HOLD,
@@ -267,8 +267,8 @@ test('mature pending commissions action credits agent wallet in double-entry led
         ->and($commission->fresh()->status)->toBe(CommissionStatus::CREDITED_TO_LEDGER)
         ->and($commission->fresh()->matured_at)->not->toBeNull();
 
-    // Verify Agent USD wallet has $100 available balance in double-entry ledger!
+    // Verify Agent NGN wallet has available balance in double-entry ledger!
     $ledgerService = app(LedgerService::class);
-    $agentWallet = $ledgerService->getOrCreateUserWallet($agent, 'USD');
+    $agentWallet = $ledgerService->getOrCreateUserWallet($agent, 'NGN');
     expect($agentWallet->getBalance())->toBe(100.00);
 });

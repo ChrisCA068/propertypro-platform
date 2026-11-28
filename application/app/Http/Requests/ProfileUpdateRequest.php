@@ -17,9 +17,15 @@ class ProfileUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'first_name' => ['nullable', 'string', 'max:100'],
-            'last_name'  => ['nullable', 'string', 'max:100'],
-            'name'       => ['nullable', 'string', 'max:255'],
+            'first_name'          => ['nullable', 'string', 'max:100'],
+            'last_name'           => ['nullable', 'string', 'max:100'],
+            'name'                => ['nullable', 'string', 'max:255'],
+            'date_of_birth'       => ['nullable', 'date', 'before:-18 years'],
+            'residential_address' => ['nullable', 'string', 'max:500'],
+            'state'               => ['nullable', 'string', 'max:100'],
+            'lga'                 => ['nullable', 'string', 'max:100'],
+            'city'                => ['nullable', 'string', 'max:100'],
+            'nationality'         => ['nullable', 'string', 'max:100'],
             'phone'      => [
                 'nullable',
                 'string',

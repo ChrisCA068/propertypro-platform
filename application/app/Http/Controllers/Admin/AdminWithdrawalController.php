@@ -23,7 +23,14 @@ class AdminWithdrawalController extends Controller
     {
         $withdrawals = WithdrawalRequest::with('user')
             ->latest()
-            ->paginate(15);
+            ->paginate(15)
+            ->through(function (WithdrawalRequest $withdrawal) {
+                $item = $withdrawal->toArray();
+                $decoded = json_decode((string) ($withdrawal->payout_details_encrypted ?? ''), true);
+                $item['payout_details'] = is_array($decoded) ? $decoded : null;
+
+                return $item;
+            });
 
         return Inertia::render('Admin/Withdrawals/Index', [
             'withdrawals' => $withdrawals,
@@ -41,15 +48,19 @@ class AdminWithdrawalController extends Controller
             'payout_reference' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $this->reviewAction->execute(
-            $withdrawalRequest,
-            (bool) $validated['approved'],
-            $request->user(),
-            $validated['rejection_reason'] ?? null,
-            $validated['payout_reference'] ?? null
-        );
+        try {
+            $this->reviewAction->execute(
+                $withdrawalRequest,
+                (bool) $validated['approved'],
+                $request->user(),
+                $validated['rejection_reason'] ?? null,
+                $validated['payout_reference'] ?? null
+            );
 
-        $actionWord = $validated['approved'] ? 'approved and settled' : 'rejected and refunded';
-        return back()->with('success', "Withdrawal request was successfully {$actionWord}.");
+            $actionWord = $validated['approved'] ? 'approved and settled' : 'rejected and refunded';
+            return back()->with('success', "Withdrawal request was successfully {$actionWord}.");
+        } catch (\Throwable $e) {
+            return back()->withErrors(['withdrawal' => $e->getMessage()]);
+        }
     }
 }

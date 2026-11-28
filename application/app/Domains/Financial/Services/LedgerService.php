@@ -19,6 +19,23 @@ use Illuminate\Support\Str;
 class LedgerService
 {
     /**
+     * Assert that the supplied currency code matches the sole supported platform currency (NGN).
+     *
+     * @throws CurrencyMismatchException
+     */
+    protected function assertNgnOnly(string $currency): string
+    {
+        $currencyCode = strtoupper($currency);
+        if ($currencyCode !== 'NGN') {
+            throw new CurrencyMismatchException(
+                "Currency [{$currencyCode}] is not supported. PropertyPro operates exclusively in NGN."
+            );
+        }
+
+        return $currencyCode;
+    }
+
+    /**
      * Create a new ledger account.
      */
     public function createAccount(
@@ -28,12 +45,14 @@ class LedgerService
         string $currency,
         ?User $user = null
     ): LedgerAccount {
+        $currencyCode = $this->assertNgnOnly($currency);
+
         return LedgerAccount::create([
             'uuid'           => (string) Str::uuid(),
             'account_number' => $accountNumber,
             'name'           => $name,
             'type'           => $type,
-            'currency'       => strtoupper($currency),
+            'currency'       => $currencyCode,
             'user_id'        => $user?->id,
             'status'         => LedgerAccountStatus::ACTIVE,
         ]);
@@ -44,7 +63,7 @@ class LedgerService
      */
     public function getOrCreateUserWallet(User $user, string $currency): LedgerAccount
     {
-        $currencyCode = strtoupper($currency);
+        $currencyCode = $this->assertNgnOnly($currency);
         $accountNumber = "WALLET-U{$user->id}-{$currencyCode}";
 
         return LedgerAccount::firstOrCreate(
@@ -69,7 +88,7 @@ class LedgerService
         AccountType $type,
         string $currency
     ): LedgerAccount {
-        $currencyCode = strtoupper($currency);
+        $currencyCode = $this->assertNgnOnly($currency);
 
         return LedgerAccount::firstOrCreate(
             ['account_number' => $accountNumber],
@@ -110,7 +129,7 @@ class LedgerService
         ?int $referenceId = null,
         ?User $createdBy = null
     ): LedgerJournalEntry {
-        $currencyCode = strtoupper($currency);
+        $currencyCode = $this->assertNgnOnly($currency);
 
         if (count($postings) < 2) {
             throw new UnbalancedJournalEntryException("A journal entry requires at least 2 postings (debit and credit).");
@@ -122,9 +141,10 @@ class LedgerService
             $resolvedPostings = [];
 
             foreach ($postings as $item) {
-                $account = $item['account'] instanceof LedgerAccount
-                    ? $item['account']
-                    : LedgerAccount::lockForUpdate()->findOrFail($item['account']);
+                $accountId = $item['account'] instanceof LedgerAccount
+                    ? $item['account']->id
+                    : $item['account'];
+                $account = LedgerAccount::lockForUpdate()->findOrFail($accountId);
 
                 if (strtoupper($account->currency) !== $currencyCode) {
                     throw new CurrencyMismatchException(
@@ -216,8 +236,12 @@ class LedgerService
         float $feeAmount = 0.00,
         ?User $actor = null
     ): ForeignExchangeConversion {
-        $src = strtoupper($sourceCurrency);
-        $dst = strtoupper($destinationCurrency);
+        $src = $this->assertNgnOnly($sourceCurrency);
+        $dst = $this->assertNgnOnly($destinationCurrency);
+
+        throw new CurrencyMismatchException(
+            "Foreign exchange conversion ({$src} -> {$dst}) is disabled; PropertyPro operates exclusively in NGN."
+        );
 
         return DB::transaction(function () use ($user, $src, $dst, $sourceAmount, $destinationAmount, $exchangeRate, $feeAmount, $actor) {
             $userSrcWallet = $this->getOrCreateUserWallet($user, $src);

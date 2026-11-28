@@ -18,10 +18,10 @@ const commForm = useForm({
 });
 
 const withdrForm = useForm({
-    currency: 'USD',
-    min_withdrawal_amount: 50,
-    monthly_withdrawal_limit: 50000,
-    flat_fee: 10,
+    currency: 'NGN',
+    min_withdrawal_amount: 10000,
+    monthly_withdrawal_limit: 50000000,
+    flat_fee: 500,
     percentage_fee_rate: 0.01,
     change_reason: '',
 });
@@ -134,17 +134,20 @@ const submitWithdrawalConfig = () => {
                 <!-- SECTION 2: Withdrawal Configuration -->
                 <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100">
                     <div class="border-b border-gray-100 pb-4 mb-6">
-                        <h3 class="text-base font-bold text-gray-900">Publish New Withdrawal Policy</h3>
-                        <p class="text-xs text-gray-500">Configure currency-specific monthly caps, minimum thresholds, and dual flat + percentage fee schedules.</p>
+                        <h3 class="text-base font-bold text-gray-900">Publish New NGN Withdrawal Policy</h3>
+                        <p class="text-xs text-gray-500">Configure NGN monthly caps, minimum thresholds, and dual flat + percentage fee schedules.</p>
                     </div>
 
                     <form @submit.prevent="submitWithdrawalConfig" class="space-y-4 max-w-2xl mb-8">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Target Currency</label>
-                                <select v-model="withdrForm.currency" class="w-full text-xs rounded-lg border-gray-300">
-                                    <option v-for="curr in currencies" :key="curr.code" :value="curr.code">{{ curr.code }} - {{ curr.name }}</option>
-                                </select>
+                                <input
+                                    type="text"
+                                    value="NGN - Nigerian Naira (₦)"
+                                    readonly
+                                    class="w-full text-xs rounded-lg border-gray-300 bg-gray-50 text-gray-700 font-semibold"
+                                />
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Min. Withdrawal</label>

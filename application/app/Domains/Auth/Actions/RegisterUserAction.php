@@ -44,13 +44,21 @@ class RegisterUserAction
 
             // 3. Create core User record (UUID & referral code generated via model hooks)
             $user = User::create([
-                'first_name'     => $dto->firstName,
-                'last_name'      => $dto->lastName,
-                'email'          => $dto->email,
-                'phone'          => $dto->phone,
-                'password'       => Hash::make($dto->password),
-                'referred_by_id' => $sponsor?->id,
-                'account_status' => AccountStatus::ACTIVE,
+                'first_name'          => $dto->firstName,
+                'last_name'           => $dto->lastName,
+                'email'               => $dto->email,
+                'phone'               => $dto->phone,
+                'date_of_birth'       => $dto->profileDetails['date_of_birth'] ?? null,
+                'residential_address' => $dto->profileDetails['residential_address'] ?? null,
+                'state'               => $dto->profileDetails['state'] ?? null,
+                'lga'                 => $dto->profileDetails['lga'] ?? null,
+                'city'                => $dto->profileDetails['city'] ?? null,
+                'nationality'         => $dto->profileDetails['nationality'] ?? 'Nigeria',
+                'profile_photo_disk'  => $dto->profileDetails['profile_photo_disk'] ?? null,
+                'profile_photo_path'  => $dto->profileDetails['profile_photo_path'] ?? null,
+                'password'            => Hash::make($dto->password),
+                'referred_by_id'      => $sponsor?->id,
+                'account_status'      => AccountStatus::ACTIVE,
             ]);
 
             // 4. Assign validated role
@@ -64,19 +72,29 @@ class RegisterUserAction
             // 6. Initialize Agent Profile if registering as an agent
             if ($dto->role === PublicRegistrationRole::AGENT->value) {
                 AgentProfile::create([
-                    'user_id'          => $user->id,
-                    'agency_name'      => $dto->agentDetails['agency_name'] ?? null,
-                    'license_number'   => $dto->agentDetails['license_number'] ?? null,
-                    'business_address' => $dto->agentDetails['business_address'] ?? null,
-                    'city'             => $dto->agentDetails['city'] ?? null,
-                    'state'            => $dto->agentDetails['state'] ?? null,
-                    'country'          => $dto->agentDetails['country'] ?? null,
-                    'agent_status'     => AgentStatus::PENDING_REVIEW,
-                    'submitted_at'     => now(),
+                    'user_id'                     => $user->id,
+                    'agency_name'                 => $dto->agentDetails['agency_name'] ?? null,
+                    'license_number'              => $dto->agentDetails['license_number'] ?? null,
+                    'business_address'            => $dto->agentDetails['business_address'] ?? ($dto->profileDetails['residential_address'] ?? null),
+                    'city'                        => $dto->agentDetails['city'] ?? ($dto->profileDetails['city'] ?? null),
+                    'state'                       => $dto->agentDetails['state'] ?? ($dto->profileDetails['state'] ?? null),
+                    'country'                     => $dto->agentDetails['country'] ?? ($dto->profileDetails['nationality'] ?? 'Nigeria'),
+                    'bank_name'                   => $dto->agentDetails['bank_name'] ?? null,
+                    'bank_code'                   => $dto->agentDetails['bank_code'] ?? null,
+                    'account_number_encrypted'    => $dto->agentDetails['account_number'] ?? null,
+                    'account_number_last4'        => isset($dto->agentDetails['account_number'])
+                        ? substr((string) $dto->agentDetails['account_number'], -4)
+                        : null,
+                    'account_name'                => $dto->agentDetails['account_name'] ?? null,
+                    'bank_verification_status'    => $dto->agentDetails['bank_verification_status'] ?? 'unverified',
+                    'bank_verified_at'            => $dto->agentDetails['bank_verified_at'] ?? null,
+                    'bank_verification_reference' => $dto->agentDetails['bank_verification_reference'] ?? null,
+                    'agent_status'                => AgentStatus::PENDING_REVIEW,
+                    'submitted_at'                => now(),
                 ]);
             }
 
-            // 7. Initialize baseline KYC Profile (Unsubmitted)
+            // 7. Initialize baseline KYC Profile (Unsubmitted until KYC documents uploaded)
             KycProfile::create([
                 'user_id'            => $user->id,
                 'kyc_status'         => KycStatus::UNSUBMITTED,

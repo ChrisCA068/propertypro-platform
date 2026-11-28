@@ -45,7 +45,7 @@ class AdminInspectionController extends Controller
         return Inertia::render('Admin/Inspections/Index', [
             'inspections' => $inspections,
             'properties'  => Property::select('id', 'title', 'slug')->get(),
-            'guides'      => User::select('id', 'name', 'email')->get(),
+            'guides'      => User::role(['super_admin', 'admin', 'agent'])->select('id', 'name')->orderBy('name')->get(),
             'statuses'    => InspectionStatus::cases(),
             'filters'     => $request->only(['status', 'property_id', 'date']),
         ]);

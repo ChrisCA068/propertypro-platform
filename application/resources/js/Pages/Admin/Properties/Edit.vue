@@ -385,8 +385,8 @@ const deleteMedia = (media) => {
                                 <!-- Image or Type Placeholder -->
                                 <div class="h-44 bg-gray-100 relative overflow-hidden flex items-center justify-center">
                                     <img
-                                        v-if="item.file_path && item.media_type === 'image'"
-                                        :src="`/storage/${item.file_path}`"
+                                        v-if="item.media_type === 'image' && (item.external_url || item.file_path)"
+                                        :src="item.external_url || `/storage/${item.file_path}`"
                                         :alt="item.title"
                                         class="w-full h-full object-cover"
                                     />

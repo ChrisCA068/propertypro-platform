@@ -36,6 +36,7 @@ const initiatePaystack = async () => {
         const response = await fetch(route('payment.paystack.init', props.investment.uuid), {
             method: 'POST',
             headers: {
+                'Accept': 'application/json',
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
             },
@@ -182,6 +183,10 @@ const formatMoney = (val, curr = 'NGN') => {
                 </FinCard>
 
                 <!-- Payment Rails Selection Tabs -->
+                <div v-if="$page.props.errors?.payment" class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold">
+                    {{ $page.props.errors.payment }}
+                </div>
+
                 <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
                     <div class="flex border-b border-slate-200 bg-slate-50/70 p-1.5 gap-1.5">
                         <button

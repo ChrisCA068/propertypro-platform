@@ -40,25 +40,8 @@ class FinancialConfigurationSeeder extends Seeder
             ]);
         }
 
-        // 2. Initial Withdrawal Configurations for USD and NGN
-        if (WithdrawalConfiguration::count() === 0) {
-            // USD
-            WithdrawalConfiguration::create([
-                'uuid'                     => (string) Str::uuid(),
-                'currency'                 => 'USD',
-                'version'                  => 1,
-                'min_withdrawal_amount'    => 50.00,
-                'monthly_withdrawal_limit' => 50000.00,
-                'flat_fee'                 => 10.00,
-                'percentage_fee_rate'      => 0.0100, // 1.00%
-                'effective_from'           => now()->subDay(),
-                'effective_to'             => null,
-                'is_active'                => true,
-                'change_reason'            => 'Initial USD withdrawal policy bootstrap.',
-                'created_by_id'            => $admin->id,
-            ]);
-
-            // NGN
+        // 2. Initial Withdrawal Configuration for NGN only
+        if (WithdrawalConfiguration::where('currency', 'NGN')->count() === 0) {
             WithdrawalConfiguration::create([
                 'uuid'                     => (string) Str::uuid(),
                 'currency'                 => 'NGN',

@@ -20,36 +20,45 @@ beforeEach(function () {
     $this->seed(CurrencySeeder::class);
 });
 
-test('withdrawal request validates minimum threshold and available balance', function () {
+test('withdrawal request validates minimum threshold, ngn-only currency, and available balance', function () {
     $admin = User::factory()->create();
     $admin->assignRole('super_admin');
     $user = User::factory()->create();
 
-    // Config: Min $100, Monthly Limit $10,000, Flat fee $5, Percentage 1%
-    app(ConfigurationService::class)->updateWithdrawalConfiguration('USD', [
-        'min_withdrawal_amount'    => 100.00,
-        'monthly_withdrawal_limit' => 10000.00,
-        'flat_fee'                 => 5.00,
+    // Config: Min 10,000 NGN, Monthly Limit 1,000,000 NGN, Flat fee 500 NGN, Percentage 1%
+    app(ConfigurationService::class)->updateWithdrawalConfiguration('NGN', [
+        'min_withdrawal_amount'    => 10000.00,
+        'monthly_withdrawal_limit' => 1000000.00,
+        'flat_fee'                 => 500.00,
         'percentage_fee_rate'      => 0.0100,
-        'change_reason'            => 'Test policy',
+        'change_reason'            => 'Test NGN policy',
     ], $admin);
 
     $action = app(RequestWithdrawalAction::class);
 
-    // 1. Requesting below $100 minimum threshold
-    expect(fn () => $action->execute(
-        $user,
-        'USD',
-        50.00,
-        PayoutMethod::BANK_WIRE,
-        ['bank_name' => 'Bank A', 'account' => '1234']
-    ))->toThrow(MinimumWithdrawalThresholdException::class);
-
-    // 2. Requesting $500 when wallet balance is $0
+    // 1. Requesting non-NGN withdrawal is rejected
     expect(fn () => $action->execute(
         $user,
         'USD',
         500.00,
+        PayoutMethod::BANK_WIRE,
+        ['bank_name' => 'Bank A', 'account' => '1234']
+    ))->toThrow(\App\Domains\Financial\Exceptions\CurrencyMismatchException::class);
+
+    // 2. Requesting below 10,000 NGN minimum threshold
+    expect(fn () => $action->execute(
+        $user,
+        'NGN',
+        5000.00,
+        PayoutMethod::BANK_WIRE,
+        ['bank_name' => 'Bank A', 'account' => '1234']
+    ))->toThrow(MinimumWithdrawalThresholdException::class);
+
+    // 3. Requesting 50,000 NGN when wallet balance is 0 NGN
+    expect(fn () => $action->execute(
+        $user,
+        'NGN',
+        50000.00,
         PayoutMethod::BANK_WIRE,
         ['bank_name' => 'Bank A', 'account' => '1234']
     ))->toThrow(InsufficientAvailableBalanceException::class);
@@ -60,53 +69,53 @@ test('withdrawal request validates monthly limit and immediately reserves funds 
     $admin->assignRole('super_admin');
     $user = User::factory()->create();
 
-    // Monthly limit $5,000, Min $100, Flat $10, 1%
-    app(ConfigurationService::class)->updateWithdrawalConfiguration('USD', [
-        'min_withdrawal_amount'    => 100.00,
-        'monthly_withdrawal_limit' => 5000.00,
-        'flat_fee'                 => 10.00,
+    // Monthly limit 500,000 NGN, Min 10,000 NGN, Flat 1,000 NGN, 1%
+    app(ConfigurationService::class)->updateWithdrawalConfiguration('NGN', [
+        'min_withdrawal_amount'    => 10000.00,
+        'monthly_withdrawal_limit' => 500000.00,
+        'flat_fee'                 => 1000.00,
         'percentage_fee_rate'      => 0.0100,
         'change_reason'            => 'Policy',
     ], $admin);
 
     $ledgerService = app(LedgerService::class);
-    $cash = $ledgerService->getOrCreateSystemAccount('SYS-CASH-USD', 'Cash', AccountType::ASSET, 'USD');
-    $wallet = $ledgerService->getOrCreateUserWallet($user, 'USD');
+    $cash = $ledgerService->getOrCreateSystemAccount('SYS-CASH-NGN', 'Cash', AccountType::ASSET, 'NGN');
+    $wallet = $ledgerService->getOrCreateUserWallet($user, 'NGN');
 
-    // Fund user wallet with $6,000 USD
-    $ledgerService->post('USD', 'Fund', [
-        ['account' => $cash, 'direction' => PostingDirection::DEBIT, 'amount' => 6000.00],
-        ['account' => $wallet, 'direction' => PostingDirection::CREDIT, 'amount' => 6000.00],
+    // Fund user wallet with 600,000 NGN
+    $ledgerService->post('NGN', 'Fund', [
+        ['account' => $cash, 'direction' => PostingDirection::DEBIT, 'amount' => 600000.00],
+        ['account' => $wallet, 'direction' => PostingDirection::CREDIT, 'amount' => 600000.00],
     ]);
 
     $action = app(RequestWithdrawalAction::class);
 
-    // 1. Request $5,500 (exceeds $5,000 monthly limit)
+    // 1. Request 550,000 NGN (exceeds 500,000 NGN monthly limit)
     expect(fn () => $action->execute(
         $user,
-        'USD',
-        5500.00,
+        'NGN',
+        550000.00,
         PayoutMethod::BANK_WIRE,
         ['bank_name' => 'Bank A', 'account' => '1234']
     ))->toThrow(MonthlyWithdrawalLimitExceededException::class);
 
-    // 2. Request $2,000 valid withdrawal
-    // Fee: $10 flat + 1% ($20) = $30 fee, Net: $1,970
+    // 2. Request 200,000 NGN valid withdrawal
+    // Fee: 1,000 flat + 1% (2,000) = 3,000 fee, Net: 197,000
     $request = $action->execute(
         $user,
-        'USD',
-        2000.00,
+        'NGN',
+        200000.00,
         PayoutMethod::BANK_WIRE,
         ['bank_name' => 'Bank A', 'account' => '1234']
     );
 
     expect($request->status)->toBe(WithdrawalStatus::PENDING_REVIEW)
-        ->and((float) $request->requested_amount)->toBe(2000.00)
-        ->and((float) $request->fee_amount)->toBe(30.00)
-        ->and((float) $request->net_payout_amount)->toBe(1970.00);
+        ->and((float) $request->requested_amount)->toBe(200000.00)
+        ->and((float) $request->fee_amount)->toBe(3000.00)
+        ->and((float) $request->net_payout_amount)->toBe(197000.00);
 
-    // Verify wallet balance immediately decreased from $6,000 to $4,000 (locked in escrow!)
-    expect($wallet->getBalance())->toBe(4000.00);
+    // Verify wallet balance immediately decreased from 600,000 to 400,000 (locked in escrow!)
+    expect($wallet->getBalance())->toBe(400000.00);
 });
 
 test('admin approval settles withdrawal and admin rejection refunds wallet balance in double-entry ledger', function () {
@@ -114,45 +123,45 @@ test('admin approval settles withdrawal and admin rejection refunds wallet balan
     $admin->assignRole('super_admin');
     $user = User::factory()->create();
 
-    app(ConfigurationService::class)->updateWithdrawalConfiguration('USD', [
-        'min_withdrawal_amount'    => 100.00,
-        'monthly_withdrawal_limit' => 10000.00,
-        'flat_fee'                 => 10.00,
+    app(ConfigurationService::class)->updateWithdrawalConfiguration('NGN', [
+        'min_withdrawal_amount'    => 10000.00,
+        'monthly_withdrawal_limit' => 1000000.00,
+        'flat_fee'                 => 500.00,
         'percentage_fee_rate'      => 0.0100,
         'change_reason'            => 'Policy',
     ], $admin);
 
     $ledgerService = app(LedgerService::class);
-    $cash = $ledgerService->getOrCreateSystemAccount('SYS-CASH-USD', 'Cash', AccountType::ASSET, 'USD');
-    $wallet = $ledgerService->getOrCreateUserWallet($user, 'USD');
+    $cash = $ledgerService->getOrCreateSystemAccount('SYS-CASH-NGN', 'Cash', AccountType::ASSET, 'NGN');
+    $wallet = $ledgerService->getOrCreateUserWallet($user, 'NGN');
 
-    // Fund user wallet with $2,000 USD
-    $ledgerService->post('USD', 'Fund', [
-        ['account' => $cash, 'direction' => PostingDirection::DEBIT, 'amount' => 2000.00],
-        ['account' => $wallet, 'direction' => PostingDirection::CREDIT, 'amount' => 2000.00],
+    // Fund user wallet with 200,000 NGN
+    $ledgerService->post('NGN', 'Fund', [
+        ['account' => $cash, 'direction' => PostingDirection::DEBIT, 'amount' => 200000.00],
+        ['account' => $wallet, 'direction' => PostingDirection::CREDIT, 'amount' => 200000.00],
     ]);
 
     $requestAction = app(RequestWithdrawalAction::class);
     $reviewAction = app(ReviewWithdrawalAction::class);
 
     // Case 1: Rejection Refunds Wallet
-    $req1 = $requestAction->execute($user, 'USD', 500.00, PayoutMethod::BANK_WIRE, ['bank' => 'X']);
-    expect($wallet->getBalance())->toBe(1500.00); // $500 locked
+    $req1 = $requestAction->execute($user, 'NGN', 50000.00, PayoutMethod::BANK_WIRE, ['bank' => 'X']);
+    expect($wallet->getBalance())->toBe(150000.00); // 50,000 locked
 
     $reviewAction->execute($req1, false, $admin, 'Incorrect bank account number.');
 
     expect($req1->fresh()->status)->toBe(WithdrawalStatus::REJECTED)
-        ->and($wallet->getBalance())->toBe(2000.00); // Fully refunded back to $2,000!
+        ->and($wallet->getBalance())->toBe(200000.00); // Fully refunded back to 200,000!
 
     // Case 2: Approval Settles Payout & Fee
-    $req2 = $requestAction->execute($user, 'USD', 1000.00, PayoutMethod::BANK_WIRE, ['bank' => 'Y']);
-    expect($wallet->getBalance())->toBe(1000.00); // $1000 locked
+    $req2 = $requestAction->execute($user, 'NGN', 100000.00, PayoutMethod::BANK_WIRE, ['bank' => 'Y']);
+    expect($wallet->getBalance())->toBe(100000.00); // 100,000 locked
 
     $reviewAction->execute($req2, true, $admin, null, 'WIRE-TX-998877');
 
     expect($req2->fresh()->status)->toBe(WithdrawalStatus::COMPLETED)
         ->and($req2->fresh()->payout_reference)->toBe('WIRE-TX-998877')
-        ->and($wallet->getBalance())->toBe(1000.00); // Settled permanently
+        ->and($wallet->getBalance())->toBe(100000.00); // Settled permanently
 });
 
 test('ngn withdrawal enforces minimum threshold of 10,000 ngn', function () {

@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domains\Financial\Exceptions\CurrencyMismatchException;
 use App\Domains\Financial\Models\Currency;
+use App\Domains\Investment\Enums\InvestmentStatus;
+use App\Domains\Investment\Models\Investment;
+use App\Domains\LegalOwnership\Enums\OwnershipStatus;
 use App\Domains\LegalOwnership\Enums\OwnershipStructure;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
+use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
 use App\Domains\Property\Actions\CreatePropertyAction;
 use App\Domains\Property\Actions\UpdatePropertyAction;
 use App\Domains\Property\Enums\InvestmentModel;
@@ -62,7 +67,7 @@ class AdminPropertyController extends Controller
     public function create(): Response
     {
         return Inertia::render('Admin/Properties/Create', [
-            'currencies' => Currency::where('is_enabled', true)->get(),
+            'currencies' => Currency::where('is_enabled', true)->where('code', 'NGN')->get(),
             'types'      => PropertyType::cases(),
             'models'     => InvestmentModel::cases(),
             'structures' => OwnershipStructure::cases(),
@@ -81,12 +86,12 @@ class AdminPropertyController extends Controller
             'investment_model'        => ['required', Rule::enum(InvestmentModel::class)],
             'ownership_structure'     => ['nullable', Rule::enum(OwnershipStructure::class)],
             'status'                  => ['nullable', Rule::enum(PropertyStatus::class)],
-            'currency'                => ['required', 'string', 'size:3', 'exists:currencies,code'],
+            'currency'                => ['required', 'string', 'in:NGN', 'exists:currencies,code'],
             'price_total'             => ['required', 'numeric', 'min:0.01'],
             'price_per_unit'          => ['nullable', 'numeric', 'min:0.01'],
             'total_units'             => ['nullable', 'integer', 'min:1'],
             'min_investment_amount'   => ['nullable', 'numeric', 'min:0.01'],
-            'max_investment_amount'   => ['nullable', 'numeric', 'gt:min_investment_amount'],
+            'max_investment_amount'   => ['nullable', 'numeric', Rule::when($request->filled('min_investment_amount'), ['gt:min_investment_amount'])],
             'projected_tenure_months' => ['nullable', 'integer', 'min:1'],
             'location_address'        => ['required', 'string', 'max:255'],
             'location_city'           => ['required', 'string', 'max:100'],
@@ -99,10 +104,14 @@ class AdminPropertyController extends Controller
             'features'                => ['nullable', 'array'],
         ]);
 
-        $property = $this->createAction->execute($validated, $request->user());
+        try {
+            $property = $this->createAction->execute($validated, $request->user());
 
-        return redirect()->route('admin.properties.edit', $property->uuid)
-            ->with('success', "Property [{$property->title}] created successfully. You can now attach media assets and documentation.");
+            return redirect()->route('admin.properties.edit', $property->uuid)
+                ->with('success', "Property [{$property->title}] created successfully. You can now attach media assets and documentation.");
+        } catch (PropertyLegalClearanceException|CurrencyMismatchException $e) {
+            return redirect()->back()->withInput()->withErrors(['property' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -114,7 +123,7 @@ class AdminPropertyController extends Controller
 
         return Inertia::render('Admin/Properties/Edit', [
             'property'   => $property,
-            'currencies' => Currency::where('is_enabled', true)->get(),
+            'currencies' => Currency::where('is_enabled', true)->where('code', 'NGN')->get(),
             'types'      => PropertyType::cases(),
             'models'     => InvestmentModel::cases(),
             'structures' => OwnershipStructure::cases(),
@@ -138,7 +147,7 @@ class AdminPropertyController extends Controller
             'total_units'             => ['nullable', 'integer', 'min:1'],
             'available_units'         => ['nullable', 'integer', 'min:0'],
             'min_investment_amount'   => ['nullable', 'numeric', 'min:0.01'],
-            'max_investment_amount'   => ['nullable', 'numeric', 'gt:min_investment_amount'],
+            'max_investment_amount'   => ['nullable', 'numeric', Rule::when($request->filled('min_investment_amount'), ['gt:min_investment_amount'])],
             'projected_tenure_months' => ['nullable', 'integer', 'min:1'],
             'location_address'        => ['required', 'string', 'max:255'],
             'location_city'           => ['required', 'string', 'max:100'],
@@ -165,6 +174,23 @@ class AdminPropertyController extends Controller
      */
     public function destroy(Property $property): RedirectResponse
     {
+        $hasCommittedPositions = Investment::where('property_id', $property->id)
+            ->whereIn('status', [
+                InvestmentStatus::PENDING_PAYMENT->value,
+                InvestmentStatus::ESCROW_HELD->value,
+                InvestmentStatus::ALLOTTED->value,
+                InvestmentStatus::ACTIVE->value,
+            ])->exists()
+            || PropertyOwnershipRecord::where('property_id', $property->id)
+                ->where('status', '!=', OwnershipStatus::TERMINATED->value)
+                ->exists();
+
+        if ($hasCommittedPositions) {
+            return redirect()->back()->withErrors([
+                'property' => 'Properties with active investments or confirmed ownership records cannot be deleted.',
+            ]);
+        }
+
         $title = $property->title;
         $property->delete();
 

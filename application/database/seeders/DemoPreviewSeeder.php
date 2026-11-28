@@ -145,12 +145,7 @@ class DemoPreviewSeeder extends Seeder
             AccountType::ASSET,
             'NGN'
         );
-        $investorWalletNgn = $ledgerService->getOrCreateSystemAccount(
-            "INV-WALLET-U{$investor->id}-NGN",
-            "Investor Wallet (User #{$investor->id} - NGN)",
-            AccountType::LIABILITY,
-            'NGN'
-        );
+        $investorWalletNgn = $ledgerService->getOrCreateUserWallet($investor, 'NGN');
         if ($investorWalletNgn->getBalance() < 15000000.00) {
             $ledgerService->post(
                 'NGN',
@@ -166,12 +161,7 @@ class DemoPreviewSeeder extends Seeder
         }
 
         // Fund Agent Wallet: NGN 1,500,000 (Commission earnings)
-        $agentWalletNgn = $ledgerService->getOrCreateSystemAccount(
-            "INV-WALLET-U{$agent->id}-NGN",
-            "Investor Wallet (User #{$agent->id} - NGN)",
-            AccountType::LIABILITY,
-            'NGN'
-        );
+        $agentWalletNgn = $ledgerService->getOrCreateUserWallet($agent, 'NGN');
         if ($agentWalletNgn->getBalance() < 1500000.00) {
             $commissionClearingNgn = $ledgerService->getOrCreateSystemAccount(
                 'SYS-COMMISSION-CLEARING-NGN',
@@ -331,7 +321,7 @@ class DemoPreviewSeeder extends Seeder
                 'location_city'                     => 'Victoria Island',
                 'location_state'                    => 'Lagos',
                 'location_country'                  => 'Nigeria',
-                'description'                       => 'Grade-A multi-tenanted commercial tower situated on prestigious Adeola Odeku. Generates stable quarterly USD/NGN rental cashflows from financial services and telecom corporate tenants.',
+                'description'                       => 'Grade-A multi-tenanted commercial tower situated on prestigious Adeola Odeku. Generates stable quarterly NGN rental cashflows from financial services and telecom corporate tenants.',
                 'features'                          => ['Grade A Offices', 'Underground Parking', 'Fiber Internet', 'Borehole & Water Treatment', 'CCTV Security'],
                 'created_by_id'                     => $superAdmin->id,
                 'published_at'                      => now()->subMonths(3),

@@ -3,16 +3,26 @@ import { computed, onMounted, ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 const roles = computed(() => user.value?.roles || []);
+const permissions = computed(() => user.value?.permissions || []);
+const activeRole = computed(() => page.props.auth.activeRole || roles.value[0] || 'investor');
+const availableRoles = computed(() => page.props.auth.availableRoles || []);
+const canSwitchWorkspace = computed(() => availableRoles.value.includes('agent') && availableRoles.value.includes('investor'));
 
-const isSuperAdmin = computed(() => roles.value.includes('super_admin'));
-const isAdmin = computed(() => roles.value.includes('admin') || roles.value.includes('compliance_officer'));
-const isAgent = computed(() => roles.value.includes('agent'));
-const isInvestor = computed(() => roles.value.includes('investor') || (!isSuperAdmin.value && !isAdmin.value && !isAgent.value));
+const isSuperAdmin = computed(() => activeRole.value === 'super_admin' || roles.value.includes('super_admin'));
+const isAdmin = computed(() => activeRole.value === 'admin');
+const isComplianceOfficer = computed(() => activeRole.value === 'compliance_officer');
+const isAgent = computed(() => activeRole.value === 'agent');
+const isInvestor = computed(() => activeRole.value === 'investor');
+
+const switchWorkspace = (targetRole) => {
+    if (targetRole === activeRole.value) return;
+    router.post(route('role.switch'), { role: targetRole });
+};
 
 const sidebarCollapsed = ref(false);
 const mobileMenuOpen = ref(false);
@@ -32,6 +42,7 @@ const toggleSidebar = () => {
 const roleBadge = computed(() => {
     if (isSuperAdmin.value) return { text: 'Super Admin Console', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20' };
     if (isAdmin.value) return { text: 'Operations Portal', color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' };
+    if (isComplianceOfficer.value) return { text: 'Compliance & KYC', color: 'bg-indigo-500/10 text-indigo-300 border-indigo-400/20' };
     if (isAgent.value) return { text: 'Partner Affiliate', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
     return { text: 'Investor Wealth Portal', color: 'bg-blue-500/10 text-blue-300 border-blue-500/20' };
 });
@@ -209,6 +220,22 @@ const roleBadge = computed(() => {
                             </svg>
                             <span v-if="!sidebarCollapsed" class="truncate">Withdraw Funds</span>
                         </Link>
+
+                        <Link
+                            :href="route('kyc.index')"
+                            :class="[
+                                route().current('kyc.*') && !route().current('admin.kyc.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'KYC Verification' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">KYC Verification</span>
+                        </Link>
                     </div>
 
                     <!-- Agent Partner Portal (Visible to Agents & Super Admins) -->
@@ -264,6 +291,45 @@ const roleBadge = computed(() => {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                             </svg>
                             <span v-if="!sidebarCollapsed" class="truncate">Withdrawal Desk</span>
+                        </Link>
+
+                        <Link
+                            v-if="!isInvestor"
+                            :href="route('kyc.index')"
+                            :class="[
+                                route().current('kyc.*') && !route().current('admin.kyc.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'KYC Verification' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">KYC Verification</span>
+                        </Link>
+                    </div>
+
+                    <!-- Compliance Officer KYC Desk -->
+                    <div v-if="isComplianceOfficer && !isSuperAdmin && !isAdmin" class="space-y-1">
+                        <div v-if="!sidebarCollapsed" class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
+                            Compliance Desk
+                        </div>
+                        <Link
+                            v-if="permissions.includes('review_kyc')"
+                            :href="route('admin.kyc.index')"
+                            :class="[
+                                route().current('admin.kyc.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">KYC Compliance Desk</span>
                         </Link>
                     </div>
 
@@ -370,6 +436,23 @@ const roleBadge = computed(() => {
                         </Link>
 
                         <Link
+                            v-if="isSuperAdmin || permissions.includes('review_kyc')"
+                            :href="route('admin.kyc.index')"
+                            :class="[
+                                route().current('admin.kyc.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'KYC Desk' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">KYC Compliance Desk</span>
+                        </Link>
+
+                        <Link
                             v-if="isSuperAdmin"
                             :href="route('admin.configurations.index')"
                             :class="[
@@ -444,8 +527,28 @@ const roleBadge = computed(() => {
                         </div>
                     </div>
 
-                    <!-- Right Controls: Currency Badge, Notifications & Profile -->
-                    <div class="flex items-center gap-3 sm:gap-4">
+                    <!-- Right Controls: Role Switcher, Currency Badge & Profile -->
+                    <div class="flex items-center gap-2 sm:gap-4">
+                        <!-- Hybrid Agent / Investor Role Switcher -->
+                        <div v-if="canSwitchWorkspace" class="flex items-center rounded-xl bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-bold">
+                            <button
+                                type="button"
+                                @click="switchWorkspace('investor')"
+                                :class="activeRole === 'investor' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                                class="px-2.5 py-1 rounded-lg transition"
+                            >
+                                Investor
+                            </button>
+                            <button
+                                type="button"
+                                @click="switchWorkspace('agent')"
+                                :class="activeRole === 'agent' ? 'bg-[#0B192C] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                                class="px-2.5 py-1 rounded-lg transition"
+                            >
+                                Agent
+                            </button>
+                        </div>
+
                         <!-- Currency Indicator Pill -->
                         <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
                             <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
@@ -538,9 +641,58 @@ const roleBadge = computed(() => {
                 </div>
 
                 <!-- Main Content Body -->
-                <main class="flex-1">
+                <main class="flex-1 pb-20 lg:pb-0">
                     <slot />
                 </main>
+
+                <!-- Dynamic Mobile Bottom Navigation -->
+                <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 grid grid-cols-4 gap-1 text-[11px] font-bold shadow-lg">
+                    <Link
+                        :href="route('dashboard')"
+                        :class="route().current('dashboard') || route().current('agent.dashboard') ? 'text-blue-600' : 'text-slate-500'"
+                        class="flex flex-col items-center justify-center py-1 rounded-xl"
+                    >
+                        <span>Dashboard</span>
+                    </Link>
+                    <Link
+                        :href="route('properties.index')"
+                        :class="route().current('properties.*') ? 'text-blue-600' : 'text-slate-500'"
+                        class="flex flex-col items-center justify-center py-1 rounded-xl"
+                    >
+                        <span>Properties</span>
+                    </Link>
+                    <Link
+                        v-if="isAgent"
+                        :href="route('agent.earnings')"
+                        :class="route().current('agent.earnings') ? 'text-blue-600' : 'text-slate-500'"
+                        class="flex flex-col items-center justify-center py-1 rounded-xl"
+                    >
+                        <span>Referrals</span>
+                    </Link>
+                    <Link
+                        v-else-if="isComplianceOfficer"
+                        :href="route('admin.kyc.index')"
+                        :class="route().current('admin.kyc.*') ? 'text-blue-600' : 'text-slate-500'"
+                        class="flex flex-col items-center justify-center py-1 rounded-xl"
+                    >
+                        <span>KYC Desk</span>
+                    </Link>
+                    <Link
+                        v-else
+                        :href="route('investor.portfolio')"
+                        :class="route().current('investor.portfolio') ? 'text-blue-600' : 'text-slate-500'"
+                        class="flex flex-col items-center justify-center py-1 rounded-xl"
+                    >
+                        <span>Portfolio</span>
+                    </Link>
+                    <Link
+                        :href="route('profile.edit')"
+                        :class="route().current('profile.*') ? 'text-blue-600' : 'text-slate-500'"
+                        class="flex flex-col items-center justify-center py-1 rounded-xl"
+                    >
+                        <span>Profile</span>
+                    </Link>
+                </nav>
 
                 <!-- Platform Footer -->
                 <footer class="border-t border-slate-200 bg-white py-6 px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">

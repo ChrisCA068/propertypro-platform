@@ -25,7 +25,7 @@ class AdminConfigurationController extends Controller
     {
         $commissionConfigs = CommissionConfiguration::with('creator')->latest('version')->get();
         $withdrawalConfigs = WithdrawalConfiguration::with(['creator', 'currencyRelation'])->latest('version')->get();
-        $currencies = Currency::all();
+        $currencies = Currency::where('is_enabled', true)->where('code', 'NGN')->get();
 
         return Inertia::render('Admin/Configurations/Index', [
             'commissionConfigs' => $commissionConfigs,
@@ -60,7 +60,7 @@ class AdminConfigurationController extends Controller
     public function updateWithdrawal(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'currency'                 => ['required', 'string', 'size:3', 'exists:currencies,code'],
+            'currency'                 => ['required', 'string', 'in:NGN', 'exists:currencies,code'],
             'min_withdrawal_amount'    => ['required', 'numeric', 'min:0'],
             'monthly_withdrawal_limit' => ['required', 'numeric', 'min:0'],
             'flat_fee'                 => ['nullable', 'numeric', 'min:0'],

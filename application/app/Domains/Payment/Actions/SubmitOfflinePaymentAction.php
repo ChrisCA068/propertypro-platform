@@ -8,6 +8,7 @@ use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Payment\Enums\PaymentMethod;
 use App\Domains\Payment\Enums\PaymentStatus;
+use App\Domains\Payment\Exceptions\InvalidPaymentStateException;
 use App\Domains\Payment\Models\Payment;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -32,24 +33,37 @@ class SubmitOfflinePaymentAction
      */
     public function execute(Investment $investment, User $user, array $data, UploadedFile $receiptFile): Payment
     {
-        $investment->loadMissing('property');
-        if ($investment->property && $investment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
-            throw new PropertyLegalClearanceException(
-                "Property [{$investment->property->title}] has not received legal clearance for fractional sale."
-            );
-        }
-
         return DB::transaction(function () use ($investment, $user, $data, $receiptFile) {
+            $lockedInvestment = Investment::with('property')->lockForUpdate()->findOrFail($investment->id);
+
+            if ($lockedInvestment->property && $lockedInvestment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+                throw new PropertyLegalClearanceException(
+                    "Property [{$lockedInvestment->property->title}] has not received legal clearance for fractional sale."
+                );
+            }
+
+            if ($lockedInvestment->status !== InvestmentStatus::PENDING_PAYMENT) {
+                throw new InvalidPaymentStateException(
+                    "Investment order is in '{$lockedInvestment->status->value}' state and cannot accept offline payment submissions."
+                );
+            }
+
+            if ($lockedInvestment->reserved_until && $lockedInvestment->reserved_until->isPast()) {
+                throw new InvalidPaymentStateException(
+                    'Investment reservation window has expired. Please create a new investment order.'
+                );
+            }
+
             $path = $receiptFile->store('payments/receipts', 'local');
-            $idempotencyKey = hash('sha256', "offline-pay-{$investment->id}-{$data['bank_reference']}-{$user->id}");
+            $idempotencyKey = hash('sha256', "offline-pay-{$lockedInvestment->id}-{$data['bank_reference']}-{$user->id}");
 
             $payment = Payment::create([
                 'uuid'                 => (string) Str::uuid(),
-                'investment_id'        => $investment->id,
+                'investment_id'        => $lockedInvestment->id,
                 'user_id'              => $user->id,
                 'method'               => PaymentMethod::OFFLINE_BANK_TRANSFER,
-                'currency'             => $investment->currency,
-                'amount'               => $investment->total_amount,
+                'currency'             => 'NGN',
+                'amount'               => $lockedInvestment->total_amount,
                 'status'               => PaymentStatus::PENDING_VERIFICATION,
                 'idempotency_key'      => $idempotencyKey,
                 'bank_name'            => $data['bank_name'],
@@ -63,7 +77,7 @@ class SubmitOfflinePaymentAction
             ]);
 
             // Mark investment as escrow_held awaiting manual administrative clearance
-            $investment->update([
+            $lockedInvestment->update([
                 'status'         => InvestmentStatus::ESCROW_HELD,
                 'payment_method' => PaymentMethod::OFFLINE_BANK_TRANSFER,
             ]);

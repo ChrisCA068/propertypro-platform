@@ -9,15 +9,19 @@ enum AgentStatus: string
     case CORRECTION_REQUIRED = 'correction_required';
     case APPROVED = 'approved';
     case REJECTED = 'rejected';
+    case SUSPENDED = 'suspended';
+    case DEACTIVATED = 'deactivated';
 
     public function label(): string
     {
         return match ($this) {
-            self::DRAFT => 'Draft',
-            self::PENDING_REVIEW => 'Pending Review',
+            self::DRAFT               => 'Draft',
+            self::PENDING_REVIEW      => 'Pending Review',
             self::CORRECTION_REQUIRED => 'Correction Required',
-            self::APPROVED => 'Approved',
-            self::REJECTED => 'Rejected',
+            self::APPROVED            => 'Approved',
+            self::REJECTED            => 'Rejected',
+            self::SUSPENDED           => 'Suspended',
+            self::DEACTIVATED         => 'Deactivated',
         };
     }
 }

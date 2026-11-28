@@ -4,6 +4,8 @@ namespace App\Domains\Withdrawal\Actions;
 
 use App\Domains\Financial\Enums\AccountType;
 use App\Domains\Financial\Enums\PostingDirection;
+use App\Domains\Financial\Exceptions\CurrencyMismatchException;
+use App\Domains\Financial\Models\LedgerAccount;
 use App\Domains\Financial\Models\WithdrawalConfiguration;
 use App\Domains\Financial\Services\LedgerService;
 use App\Domains\Withdrawal\Enums\PayoutMethod;
@@ -44,6 +46,10 @@ class RequestWithdrawalAction
         array $payoutDetails
     ): WithdrawalRequest {
         $currencyCode = strtoupper($currency);
+        if ($currencyCode !== 'NGN') {
+            throw new CurrencyMismatchException("Withdrawals are supported exclusively in NGN.");
+        }
+
         $amount = round($amount, 2);
 
         $config = WithdrawalConfiguration::getActiveForCurrency($currencyCode);
@@ -58,24 +64,28 @@ class RequestWithdrawalAction
             );
         }
 
-        // 2. Monthly withdrawal volume check
-        $monthlySum = (float) WithdrawalRequest::where('user_id', $user->id)
-            ->where('currency', $currencyCode)
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->whereNotIn('status', [WithdrawalStatus::REJECTED, WithdrawalStatus::CANCELLED])
-            ->sum('requested_amount');
-
-        if (($monthlySum + $amount) > (float) $config->monthly_withdrawal_limit) {
-            $availableMonthly = max(0, (float) $config->monthly_withdrawal_limit - $monthlySum);
-            throw new MonthlyWithdrawalLimitExceededException(
-                "Requested amount ({$amount}) exceeds remaining monthly withdrawal limit of " . number_format($availableMonthly, 2) . " {$currencyCode}."
-            );
-        }
-
         return DB::transaction(function () use ($user, $currencyCode, $amount, $payoutMethod, $payoutDetails, $config) {
-            // 3. Available balance check with row-level lock
-            $userWallet = $this->ledgerService->getOrCreateUserWallet($user, $currencyCode);
+            // Serialize concurrent withdrawal attempts per user and wallet row
+            $lockedUser = User::lockForUpdate()->findOrFail($user->id);
+
+            // 2. Atomic monthly withdrawal volume check inside locked transaction
+            $monthlySum = (float) WithdrawalRequest::where('user_id', $lockedUser->id)
+                ->where('currency', $currencyCode)
+                ->whereMonth('created_at', now()->month)
+                ->whereYear('created_at', now()->year)
+                ->whereNotIn('status', [WithdrawalStatus::REJECTED, WithdrawalStatus::CANCELLED])
+                ->sum('requested_amount');
+
+            if (($monthlySum + $amount) > (float) $config->monthly_withdrawal_limit) {
+                $availableMonthly = max(0, (float) $config->monthly_withdrawal_limit - $monthlySum);
+                throw new MonthlyWithdrawalLimitExceededException(
+                    "Requested amount ({$amount}) exceeds remaining monthly withdrawal limit of " . number_format($availableMonthly, 2) . " {$currencyCode}."
+                );
+            }
+
+            // 3. Available balance check with pessimistic wallet row lock
+            $userWallet = $this->ledgerService->getOrCreateUserWallet($lockedUser, $currencyCode);
+            $userWallet = LedgerAccount::lockForUpdate()->findOrFail($userWallet->id);
             $availableBalance = $userWallet->getBalance();
 
             if ($availableBalance < $amount) {

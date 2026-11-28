@@ -145,14 +145,14 @@ const tableColumns = [
                     </ul>
                 </div>
 
-                <!-- Currency Selection & Balance Overview Cards -->
+                <!-- NGN Wallet Balance Overview -->
                 <div>
                     <div class="flex items-center justify-between mb-3">
                         <span class="text-xs font-bold uppercase tracking-wider text-slate-500">
-                            Select Currency Balance to Withdraw
+                            NGN Wallet Balance &amp; Monthly Quota
                         </span>
                         <span class="text-[11px] text-slate-400">
-                            Active Currency: <strong class="text-blue-600 font-mono">{{ selectedCurrency }}</strong>
+                            Operating Currency: <strong class="text-blue-600 font-mono">{{ selectedCurrency }} (₦)</strong>
                         </span>
                     </div>
 
@@ -389,12 +389,11 @@ const tableColumns = [
                                     v-for="(link, idx) in withdrawals.links"
                                     :key="idx"
                                     :href="link.url"
-                                    v-html="link.label"
                                     :class="[
                                         'px-2.5 py-1 rounded-lg text-xs font-medium transition',
                                         link.active ? 'bg-blue-600 text-white font-bold' : link.url ? 'text-slate-700 hover:bg-slate-200' : 'text-slate-300 pointer-events-none'
                                     ]"
-                                />
+                                ><span v-html="link.label" /></Component>
                             </div>
                         </div>
                     </template>

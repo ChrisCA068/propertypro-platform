@@ -30,25 +30,52 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $roles = $user ? $user->roles->pluck('name')->all() : [];
+        $sessionRole = $user ? $request->session()->get('active_role') : null;
+
+        $activeRole = null;
+        if ($user) {
+            if ($sessionRole && in_array($sessionRole, $roles, true) && in_array($sessionRole, ['agent', 'investor'], true)) {
+                $activeRole = $sessionRole;
+            } elseif (in_array('super_admin', $roles, true)) {
+                $activeRole = 'super_admin';
+            } elseif (in_array('admin', $roles, true)) {
+                $activeRole = 'admin';
+            } elseif (in_array('compliance_officer', $roles, true)) {
+                $activeRole = 'compliance_officer';
+            } elseif (in_array('agent', $roles, true)) {
+                $activeRole = 'agent';
+            } else {
+                $activeRole = 'investor';
+            }
+        }
 
         return [
             ...parent::share($request),
             'auth' => [
+                'activeRole'     => $activeRole,
+                'availableRoles' => array_values(array_intersect(['investor', 'agent'], $roles)),
                 'user' => $user ? [
-                    'id'             => $user->id,
-                    'uuid'           => $user->uuid,
-                    'first_name'     => $user->first_name,
-                    'last_name'      => $user->last_name,
-                    'name'           => $user->name,
-                    'email'          => $user->email,
-                    'phone'          => $user->phone,
-                    'account_status' => $user->account_status?->value ?? 'active',
-                    'referral_code'  => $user->referral_code,
-                    'roles'          => $user->roles->pluck('name')->all(),
-                    'permissions'    => $user->getAllPermissions()->pluck('name')->all(),
-                    'agent_status'   => $user->agentProfile?->agent_status?->value,
-                    'kyc_status'     => $user->kycProfile?->kyc_status?->value ?? 'unsubmitted',
-                    'email_verified' => $user->hasVerifiedEmail(),
+                    'id'                  => $user->id,
+                    'uuid'                => $user->uuid,
+                    'first_name'          => $user->first_name,
+                    'last_name'           => $user->last_name,
+                    'name'                => $user->name,
+                    'email'               => $user->email,
+                    'phone'               => $user->phone,
+                    'date_of_birth'       => $user->date_of_birth?->format('Y-m-d'),
+                    'residential_address' => $user->residential_address,
+                    'state'               => $user->state,
+                    'lga'                 => $user->lga,
+                    'city'                => $user->city,
+                    'nationality'         => $user->nationality,
+                    'account_status'      => $user->account_status?->value ?? 'active',
+                    'referral_code'       => $user->referral_code,
+                    'roles'               => $roles,
+                    'permissions'         => $user->getAllPermissions()->pluck('name')->all(),
+                    'agent_status'        => $user->agentProfile?->agent_status?->value,
+                    'kyc_status'          => $user->kycProfile?->kyc_status?->value ?? 'unsubmitted',
+                    'email_verified'      => $user->hasVerifiedEmail(),
                 ] : null,
             ],
             'flash' => [

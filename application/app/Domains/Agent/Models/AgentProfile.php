@@ -22,6 +22,14 @@ class AgentProfile extends Model
         'city',
         'state',
         'country',
+        'bank_name',
+        'bank_code',
+        'account_number_encrypted',
+        'account_number_last4',
+        'account_name',
+        'bank_verification_status',
+        'bank_verified_at',
+        'bank_verification_reference',
         'agent_status',
         'admin_feedback',
         'reviewed_by_id',
@@ -29,12 +37,18 @@ class AgentProfile extends Model
         'submitted_at',
     ];
 
+    protected $hidden = [
+        'account_number_encrypted',
+    ];
+
     protected function casts(): array
     {
         return [
-            'agent_status' => AgentStatus::class,
-            'reviewed_at'  => 'datetime',
-            'submitted_at' => 'datetime',
+            'account_number_encrypted' => 'encrypted',
+            'agent_status'             => AgentStatus::class,
+            'bank_verified_at'         => 'datetime',
+            'reviewed_at'              => 'datetime',
+            'submitted_at'             => 'datetime',
         ];
     }
 

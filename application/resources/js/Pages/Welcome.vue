@@ -4,7 +4,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-const props = defineProps({
+defineProps({
     canLogin: Boolean,
     canRegister: Boolean,
     featuredProperties: {
@@ -211,8 +211,8 @@ const faqs = [
                     <div>
                         <div class="h-56 bg-slate-100 relative overflow-hidden">
                             <img
-                                v-if="prop.media?.[0]?.external_url"
-                                :src="prop.media[0].external_url"
+                                v-if="prop.media?.[0]?.external_url || prop.media?.[0]?.file_path"
+                                :src="prop.media[0].external_url || `/storage/${prop.media[0].file_path}`"
                                 :alt="prop.title"
                                 class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
                             />
@@ -366,7 +366,7 @@ const faqs = [
                         </li>
                         <li class="flex items-center gap-3">
                             <span class="h-6 w-6 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">✓</span>
-                            <span>Multi-currency double-entry ledger ensuring mathematically balanced payouts.</span>
+                            <span>NGN double-entry ledger ensuring mathematically balanced payouts.</span>
                         </li>
                     </ul>
                 </div>
@@ -465,14 +465,14 @@ const faqs = [
                     <div>
                         <h4 class="font-bold text-white text-sm uppercase tracking-wider mb-4">Security & Disclosure</h4>
                         <p class="text-slate-400 leading-relaxed">
-                            Investor onboarding includes regulatory identity verification and double-entry multi-currency ledger accounting. Real estate investments carry risk; past performance is not a guarantee of future returns.
+                            Investor onboarding includes regulatory identity verification and NGN double-entry ledger accounting. Real estate investments carry risk; past performance is not a guarantee of future returns.
                         </p>
                     </div>
                 </div>
 
                 <div class="pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-slate-500">
                     <p>&copy; {{ new Date().getFullYear() }} PropertyPro Technology Limited. All rights reserved.</p>
-                    <p>Protected Multi-Currency Real Estate Infrastructure</p>
+                    <p>Protected NGN Real Estate Infrastructure</p>
                 </div>
             </div>
         </footer>

@@ -11,7 +11,7 @@ const props = defineProps({
         type: Object,
         required: true,
     },
-    ref: {
+    referralCode: {
         type: String,
         default: '',
     },
@@ -63,7 +63,7 @@ const enquiryForm = useForm({
     email: '',
     phone: '',
     message: 'I am interested in this investment opportunity. Please provide additional syndication details.',
-    referral_code: props.ref || '',
+    referral_code: props.referralCode || '',
 });
 
 const submitEnquiry = () => {
@@ -315,6 +315,12 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                                 <label class="block font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">Inquiry Details *</label>
                                 <textarea v-model="enquiryForm.message" rows="3" required class="w-full text-xs rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500 py-2 px-3"></textarea>
                             </div>
+                            <div v-if="Object.keys(enquiryForm.errors).length > 0" class="sm:col-span-2 p-3 bg-rose-50 text-rose-700 text-xs rounded-xl border border-rose-200">
+                                <ul class="list-disc pl-4 space-y-0.5">
+                                    <li v-for="(err, key) in enquiryForm.errors" :key="key">{{ err }}</li>
+                                </ul>
+                            </div>
+
                             <div class="sm:col-span-2 pt-2">
                                 <button
                                     type="submit"
@@ -396,6 +402,10 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                             </div>
 
                             <!-- Action Button -->
+                            <div v-if="investForm.errors.investment || investForm.errors.units_count" class="p-3 bg-rose-50 text-rose-700 text-xs rounded-xl border border-rose-200">
+                                {{ investForm.errors.investment || investForm.errors.units_count }}
+                            </div>
+
                             <div v-if="$page.props.auth?.user">
                                 <button
                                     type="button"

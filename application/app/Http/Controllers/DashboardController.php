@@ -10,10 +10,14 @@ use App\Domains\Commission\Models\Commission;
 use App\Domains\Financial\Models\CommissionConfiguration;
 use App\Domains\Financial\Models\Currency;
 use App\Domains\Financial\Models\LedgerAccount;
+use App\Domains\Payment\Enums\PaymentStatus;
 use App\Domains\Payment\Models\Payment;
+use App\Domains\Withdrawal\Enums\WithdrawalStatus;
 use App\Domains\Withdrawal\Models\WithdrawalRequest;
 use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Models\Investment;
+use App\Domains\KYC\Enums\KycStatus;
+use App\Domains\KYC\Models\KycProfile;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Enums\OwnershipStatus;
 use App\Domains\LegalOwnership\Models\PropertyOwnershipRecord;
@@ -40,6 +44,19 @@ class DashboardController extends Controller
     public function index(Request $request): Response|RedirectResponse
     {
         $user = $request->user();
+        $activeRole = $request->session()->get('active_role');
+
+        // 0. Hybrid Agent / Investor Explicit Workspace Switch
+        if ($activeRole === 'investor' && $user->hasRole('investor')) {
+            return $this->investorDashboard($user);
+        }
+        if ($activeRole === 'agent' && $user->hasRole('agent')) {
+            if ($user->agentProfile?->agent_status !== AgentStatus::APPROVED) {
+                return redirect()->route('agent.onboarding');
+            }
+
+            return $this->agentDashboard($user);
+        }
 
         // 1. Super Admin & Operational Admins
         if ($user->hasRole('super_admin') || $user->hasRole('admin') || $user->hasRole('compliance_officer')) {
@@ -73,13 +90,10 @@ class DashboardController extends Controller
             ->where('status', InvestmentStatus::ALLOTTED)
             ->sum('units_count');
 
-        // 2. Multi-Currency Wallets
-        $currencies = Currency::where('is_enabled', true)->get();
+        // 2. NGN Operating Wallet
+        $currencies = Currency::where('is_enabled', true)->where('code', 'NGN')->get();
         $wallets = $currencies->map(function ($curr) use ($user) {
-            $account = LedgerAccount::whereIn('account_number', [
-                "WALLET-U{$user->id}-{$curr->code}",
-                "INV-WALLET-U{$user->id}-{$curr->code}",
-            ])->first();
+            $account = LedgerAccount::where('account_number', "WALLET-U{$user->id}-{$curr->code}")->first();
 
             return [
                 'currency' => $curr->code,
@@ -165,10 +179,11 @@ class DashboardController extends Controller
 
         // Action Queue Counts
         $actionQueue = [
-            'pending_payments'        => Payment::where('status', 'pending')->count(),
-            'pending_withdrawals'     => WithdrawalRequest::where('status', 'pending')->count(),
+            'pending_payments'        => Payment::where('status', PaymentStatus::PENDING_VERIFICATION)->count(),
+            'pending_withdrawals'     => WithdrawalRequest::where('status', WithdrawalStatus::PENDING_REVIEW)->count(),
             'pending_legal_clearance' => Property::where('legal_clearance_status', LegalClearanceStatus::PENDING_DUE_DILIGENCE)->count(),
             'pending_agent_reviews'   => AgentProfile::where('agent_status', AgentStatus::PENDING_REVIEW)->count(),
+            'pending_kyc_reviews'     => KycProfile::where('kyc_status', KycStatus::PENDING_REVIEW)->count(),
             'staged_distributions'    => PropertyRentalDistribution::where('status', 'calculated')->count(),
             'pending_inspections'     => PropertyInspection::where('status', InspectionStatus::PENDING)->count(),
         ];
@@ -220,13 +235,10 @@ class DashboardController extends Controller
             'name'                   => $activeConfig->name,
         ] : null;
 
-        // 2. Multi-Currency Earnings & Ledger Balances
-        $currencies = Currency::where('is_enabled', true)->get();
+        // 2. NGN Commission Earnings & Ledger Balance
+        $currencies = Currency::where('is_enabled', true)->where('code', 'NGN')->get();
         $earningsSummary = $currencies->map(function ($curr) use ($user) {
-            $account = LedgerAccount::whereIn('account_number', [
-                "WALLET-U{$user->id}-{$curr->code}",
-                "INV-WALLET-U{$user->id}-{$curr->code}",
-            ])->first();
+            $account = LedgerAccount::where('account_number', "WALLET-U{$user->id}-{$curr->code}")->first();
 
             $pendingAmount = (float) Commission::where('beneficiary_id', $user->id)
                 ->where('currency', $curr->code)

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Domains\Agent\Models\AgentProfile;
 use App\Domains\Auth\Enums\AccountStatus;
+use App\Domains\Auth\Models\UserConsent;
 use App\Domains\KYC\Models\KycProfile;
 use App\Domains\Referral\Exceptions\ImmutableSponsorException;
 use App\Domains\Referral\Models\ReferralRelationship;
@@ -46,6 +47,14 @@ class User extends Authenticatable
         'name',
         'email',
         'phone',
+        'date_of_birth',
+        'residential_address',
+        'state',
+        'lga',
+        'city',
+        'nationality',
+        'profile_photo_disk',
+        'profile_photo_path',
         'password',
         'account_status',
         'referral_code',
@@ -61,6 +70,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'profile_photo_path',
     ];
 
     /**
@@ -99,6 +109,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'date_of_birth'     => 'date',
             'password'          => 'hashed',
             'account_status'    => AccountStatus::class,
             'deactivated_at'    => 'datetime',
@@ -227,5 +238,10 @@ class User extends Authenticatable
     public function descendantRelationships(): HasMany
     {
         return $this->hasMany(ReferralRelationship::class, 'ancestor_id');
+    }
+
+    public function consents(): HasMany
+    {
+        return $this->hasMany(UserConsent::class);
     }
 }
