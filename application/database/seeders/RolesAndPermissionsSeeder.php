@@ -29,6 +29,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'view_audit_logs',
             'manage_properties',
             'manage_geography',
+            'assign_agent_territories',
+            'manage_partners',
             'access_agent_portal',
             'access_investor_portal',
         ];
@@ -53,6 +55,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'view_audit_logs',
             'manage_properties',
             'manage_geography',
+            'assign_agent_territories',
+            'manage_partners',
         ]);
 
         // Compliance Officer

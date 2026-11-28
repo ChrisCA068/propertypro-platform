@@ -6,6 +6,8 @@ use App\Domains\Agent\Models\AgentProfile;
 use App\Domains\Auth\Enums\AccountStatus;
 use App\Domains\Auth\Models\UserConsent;
 use App\Domains\KYC\Models\KycProfile;
+use App\Domains\Partner\Models\Partner;
+use App\Domains\Partner\Models\PartnerUser;
 use App\Domains\Property\Models\Property;
 use App\Domains\Property\Models\PropertyFavourite;
 use App\Domains\Referral\Exceptions\ImmutableSponsorException;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -216,6 +219,19 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
     public function agentProfile(): HasOne
     {
         return $this->hasOne(AgentProfile::class);
+    }
+
+    public function partnerMemberships(): HasMany
+    {
+        return $this->hasMany(PartnerUser::class, 'user_id');
+    }
+
+    public function partners(): BelongsToMany
+    {
+        return $this->belongsToMany(Partner::class, 'partner_users', 'user_id', 'partner_id')
+            ->using(PartnerUser::class)
+            ->withPivot(['role', 'status', 'invited_by_id', 'joined_at'])
+            ->withTimestamps();
     }
 
     public function kycProfile(): HasOne
