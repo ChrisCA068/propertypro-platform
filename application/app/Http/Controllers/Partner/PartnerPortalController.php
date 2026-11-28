@@ -17,6 +17,7 @@ use App\Domains\Partner\Services\PartnerCsvFeedParserService;
 use App\Domains\Partner\Services\PartnerListingFeedIngestionService;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\CsvExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,12 +28,14 @@ use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
 use JsonException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PartnerPortalController extends Controller
 {
     public function __construct(
         private readonly PartnerListingFeedIngestionService $ingestionService,
         private readonly PartnerCsvFeedParserService $csvParser,
+        private readonly CsvExportService $csvExport,
     ) {}
 
     public function index(Request $request): Response
@@ -113,25 +116,8 @@ class PartnerPortalController extends Controller
         $membership = $this->authorizeMembership($request->user(), $partner, false);
         abort_if($feed->partner_id !== $partner->id, 404);
 
-        $statusFilter = $request->string('status')->toString();
-        $search = trim($request->string('search')->toString());
         $validStatuses = array_column(ImportItemStatus::cases(), 'value');
-
-        $query = PartnerListingImport::query()
-            ->where('partner_listing_feed_id', $feed->id)
-            ->where('partner_id', $partner->id)
-            ->with('property:id,title,status')
-            ->orderByDesc('id');
-
-        if ($statusFilter !== '' && $statusFilter !== 'all' && in_array($statusFilter, $validStatuses, true)) {
-            $query->where('status', $statusFilter);
-        } else {
-            $statusFilter = 'all';
-        }
-
-        if ($search !== '') {
-            $query->where('external_listing_id', 'like', '%' . $search . '%');
-        }
+        [$query, $statusFilter, $search] = $this->buildImportsQuery($request, $partner, $feed, $validStatuses);
 
         $imports = $query->paginate(15)->withQueryString()->through(fn (PartnerListingImport $item) => [
             'id'                  => $item->id,
@@ -177,6 +163,58 @@ class PartnerPortalController extends Controller
             ],
             'statuses' => $validStatuses,
         ]);
+    }
+
+    public function exportImports(Request $request, Partner $partner, PartnerListingFeed $feed): StreamedResponse
+    {
+        $this->authorizeMembership($request->user(), $partner, false);
+        abort_if($feed->partner_id !== $partner->id, 404);
+
+        $validStatuses = array_column(ImportItemStatus::cases(), 'value');
+        [$query] = $this->buildImportsQuery($request, $partner, $feed, $validStatuses);
+
+        return $this->csvExport->streamQuery(
+            $query,
+            "partner-feed-{$feed->id}-imports.csv",
+            ['External Listing ID', 'Import Status', 'Listing Title', 'Listing Status', 'Error / Quarantine Reason', 'Payload Hash', 'Imported At'],
+            static fn (PartnerListingImport $item): array => [
+                $item->external_listing_id,
+                $item->status->value,
+                $item->property?->title ?? '',
+                $item->property?->status?->value ?? '',
+                $item->error_message ?? '',
+                substr((string) $item->payload_hash, 0, 12),
+                $item->imported_at?->toDateTimeString() ?? $item->updated_at?->toDateTimeString() ?? '',
+            ]
+        );
+    }
+
+    /**
+     * @param array<int, string> $validStatuses
+     * @return array{0: \Illuminate\Database\Eloquent\Builder, 1: string, 2: string}
+     */
+    private function buildImportsQuery(Request $request, Partner $partner, PartnerListingFeed $feed, array $validStatuses): array
+    {
+        $statusFilter = $request->string('status')->toString();
+        $search = trim($request->string('search')->toString());
+
+        $query = PartnerListingImport::query()
+            ->where('partner_listing_feed_id', $feed->id)
+            ->where('partner_id', $partner->id)
+            ->with('property:id,title,status')
+            ->orderByDesc('id');
+
+        if ($statusFilter !== '' && $statusFilter !== 'all' && in_array($statusFilter, $validStatuses, true)) {
+            $query->where('status', $statusFilter);
+        } else {
+            $statusFilter = 'all';
+        }
+
+        if ($search !== '') {
+            $query->where('external_listing_id', 'like', '%' . $search . '%');
+        }
+
+        return [$query, $statusFilter, $search];
     }
 
     public function ingest(Request $request, Partner $partner, PartnerListingFeed $feed): RedirectResponse

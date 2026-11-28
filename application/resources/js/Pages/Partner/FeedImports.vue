@@ -97,6 +97,12 @@ const applyFilters = (nextStatus = statusFilter.value) => {
                         <input v-model="search" type="text" placeholder="External listing ID..." class="pl-8 pr-3 py-1.5 text-xs rounded-xl border-slate-200" />
                     </div>
                     <button type="submit" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold">Filter</button>
+                    <a
+                        :href="route('partner.feeds.imports.export', [partner.id, feed.id, { status: statusFilter, ...(search.trim() ? { search: search.trim() } : {}) }])"
+                        class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold"
+                    >
+                        Export CSV
+                    </a>
                 </form>
             </div>
 

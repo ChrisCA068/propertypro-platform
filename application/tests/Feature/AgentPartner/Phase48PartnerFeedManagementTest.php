@@ -239,3 +239,38 @@ it('locks admin-disabled feeds against partner reactivation while preserving adm
 
     expect($disabledFeed->fresh()->status)->toBe(FeedStatus::ACTIVE);
 });
+
+it('rolls back partner feed creation when audit log insertion fails', function () {
+    $partner = phase48Partner();
+    $owner = phase48Member($partner, PartnerMemberRole::OWNER);
+
+    $existingFeed = PartnerListingFeed::create([
+        'partner_id'  => $partner->id,
+        'name'        => 'Existing Feed',
+        'source_type' => FeedSourceType::JSON_PUSH,
+        'status'      => FeedStatus::ACTIVE,
+    ]);
+
+    AuditLog::creating(function (): void {
+        throw new RuntimeException('Simulated audit failure.');
+    });
+
+    try {
+        $this->withoutExceptionHandling()
+            ->actingAs($owner)
+            ->post(route('partner.feeds.store', $partner->id), [
+                'name'        => 'Should Roll Back',
+                'source_type' => FeedSourceType::JSON_PUSH->value,
+            ]);
+        $this->fail('Expected RuntimeException was not thrown.');
+    } catch (RuntimeException $e) {
+        expect($e->getMessage())->toBe('Simulated audit failure.');
+    } finally {
+        AuditLog::flushEventListeners();
+    }
+
+    expect(PartnerListingFeed::count())->toBe(1)
+        ->and(PartnerListingFeed::first()->id)->toBe($existingFeed->id)
+        ->and(PartnerListingFeed::where('name', 'Should Roll Back')->exists())->toBeFalse()
+        ->and(AuditLog::where('action', 'partner.portal.feed_created')->count())->toBe(0);
+});

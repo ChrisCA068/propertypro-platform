@@ -75,6 +75,13 @@ const submitAssignment = () => {
                     <option value="">All Statuses</option>
                     <option v-for="s in statuses" :key="s" :value="s">{{ s.toUpperCase() }}</option>
                 </select>
+
+                <a
+                    :href="route('admin.enquiries.export', { assignment: assignmentFilter, ...(statusFilter ? { status: statusFilter } : {}) })"
+                    class="ml-auto px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold"
+                >
+                    Export CSV
+                </a>
             </div>
 
             <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">

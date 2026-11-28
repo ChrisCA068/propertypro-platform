@@ -122,6 +122,12 @@ const updateFeedStatus = (status) => {
                         />
                     </div>
                     <button type="submit" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold">Filter</button>
+                    <a
+                        :href="route('admin.partners.feeds.imports.export', [partner.id, feed.id, { status: statusFilter, ...(search.trim() ? { search: search.trim() } : {}) }])"
+                        class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold"
+                    >
+                        Export CSV
+                    </a>
                 </form>
             </div>
 

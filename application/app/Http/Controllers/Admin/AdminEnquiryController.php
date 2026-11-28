@@ -9,37 +9,26 @@ use App\Domains\Property\Enums\EnquiryStatus;
 use App\Domains\Property\Models\PropertyEnquiry;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\CsvExportService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminEnquiryController extends Controller
 {
+    public function __construct(
+        private readonly CsvExportService $csvExport,
+    ) {}
+
     public function index(Request $request): Response
     {
-        $assignmentFilter = $request->string('assignment')->toString();
-        $statusFilter = $request->string('status')->toString();
-
-        $query = PropertyEnquiry::with(['property:id,uuid,title,slug', 'assignedAgent:id,name,email', 'user:id,name,email'])
-            ->latest('id');
-
-        if ($assignmentFilter === 'unassigned') {
-            $query->whereNull('assigned_agent_id');
-        } elseif ($assignmentFilter === 'assigned') {
-            $query->whereNotNull('assigned_agent_id');
-        } else {
-            $assignmentFilter = 'all';
-        }
-
         $validStatuses = array_column(EnquiryStatus::cases(), 'value');
-        if ($statusFilter !== '' && in_array($statusFilter, $validStatuses, true)) {
-            $query->where('status', $statusFilter);
-        } else {
-            $statusFilter = '';
-        }
+        [$query, $assignmentFilter, $statusFilter] = $this->buildEnquiriesQuery($request, $validStatuses);
 
         $enquiries = $query->paginate(20)->withQueryString();
 
@@ -121,5 +110,58 @@ class AdminEnquiryController extends Controller
         });
 
         return redirect()->back()->with('success', 'Enquiry agent assignment updated.');
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $validStatuses = array_column(EnquiryStatus::cases(), 'value');
+        [$query] = $this->buildEnquiriesQuery($request, $validStatuses);
+
+        return $this->csvExport->streamQuery(
+            $query,
+            'property-enquiries.csv',
+            ['Enquiry UUID', 'Prospect Name', 'Email', 'Phone', 'Property Title', 'Assigned Agent', 'Assignment Status', 'Status', 'Admin Notes', 'Submitted At'],
+            static fn (PropertyEnquiry $e): array => [
+                $e->uuid,
+                trim("{$e->first_name} {$e->last_name}"),
+                $e->email,
+                $e->phone ?? '',
+                $e->property?->title ?? '',
+                $e->assignedAgent?->name ?? '',
+                $e->assigned_agent_id !== null ? 'assigned' : 'pending_regional_assignment',
+                $e->status->value,
+                $e->admin_notes ?? '',
+                $e->created_at?->toDateTimeString() ?? '',
+            ]
+        );
+    }
+
+    /**
+     * @param array<int, string> $validStatuses
+     * @return array{0: Builder, 1: string, 2: string}
+     */
+    private function buildEnquiriesQuery(Request $request, array $validStatuses): array
+    {
+        $assignmentFilter = $request->string('assignment')->toString();
+        $statusFilter = $request->string('status')->toString();
+
+        $query = PropertyEnquiry::with(['property:id,uuid,title,slug', 'assignedAgent:id,name,email', 'user:id,name,email'])
+            ->latest('id');
+
+        if ($assignmentFilter === 'unassigned') {
+            $query->whereNull('assigned_agent_id');
+        } elseif ($assignmentFilter === 'assigned') {
+            $query->whereNotNull('assigned_agent_id');
+        } else {
+            $assignmentFilter = 'all';
+        }
+
+        if ($statusFilter !== '' && in_array($statusFilter, $validStatuses, true)) {
+            $query->where('status', $statusFilter);
+        } else {
+            $statusFilter = '';
+        }
+
+        return [$query, $assignmentFilter, $statusFilter];
     }
 }

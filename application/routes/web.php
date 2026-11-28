@@ -144,6 +144,7 @@ Route::middleware(['auth', 'account.active', 'verified'])->prefix('partner')->na
     Route::post('/{partner}/feeds', [PartnerPortalController::class, 'storeFeed'])->name('feeds.store');
     Route::patch('/{partner}/feeds/{feed}/status', [PartnerPortalController::class, 'updateFeedStatus'])->name('feeds.status');
     Route::get('/{partner}/feeds/{feed}/imports', [PartnerPortalController::class, 'imports'])->name('feeds.imports');
+    Route::get('/{partner}/feeds/{feed}/imports/export', [PartnerPortalController::class, 'exportImports'])->name('feeds.imports.export');
     Route::post('/{partner}/feeds/{feed}/ingest', [PartnerPortalController::class, 'ingest'])->name('feeds.ingest');
     Route::post('/{partner}/feeds/{feed}/upload-csv', [PartnerPortalController::class, 'uploadCsv'])->name('feeds.upload_csv');
 });
@@ -188,6 +189,7 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
 
         Route::post('/{partner}/feeds', [AdminPartnerFeedController::class, 'store'])->name('feeds.store');
         Route::get('/{partner}/feeds/{feed}/imports', [AdminPartnerFeedController::class, 'imports'])->name('feeds.imports');
+        Route::get('/{partner}/feeds/{feed}/imports/export', [AdminPartnerFeedController::class, 'exportImports'])->name('feeds.imports.export');
         Route::patch('/{partner}/feeds/{feed}/status', [AdminPartnerFeedController::class, 'updateStatus'])->name('feeds.status');
         Route::post('/{partner}/feeds/{feed}/ingest', [AdminPartnerFeedController::class, 'ingest'])->name('feeds.ingest');
         Route::post('/{partner}/feeds/{feed}/upload-csv', [AdminPartnerFeedController::class, 'uploadCsv'])->name('feeds.upload_csv');
@@ -229,6 +231,7 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
 
         // Property Enquiries & Regional Assignment Oversight
         Route::get('/enquiries', [AdminEnquiryController::class, 'index'])->name('admin.enquiries.index');
+        Route::get('/enquiries/export', [AdminEnquiryController::class, 'export'])->name('admin.enquiries.export');
         Route::patch('/enquiries/{enquiry:uuid}/assign', [AdminEnquiryController::class, 'assign'])->name('admin.enquiries.assign');
 
         // Periodic Rental Yield & Dividend Distribution Engine
