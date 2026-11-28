@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domains\Financial\Exceptions\CurrencyMismatchException;
 use App\Domains\Financial\Models\Currency;
+use App\Domains\Geography\Exceptions\InvalidGeographyHierarchyException;
+use App\Domains\Geography\Models\Country;
 use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\LegalOwnership\Enums\OwnershipStatus;
@@ -82,6 +84,7 @@ class AdminPropertyController extends Controller
             'structures' => OwnershipStructure::cases(),
             'statuses'   => PropertyStatus::cases(),
             'estates'    => Estate::with('phases:id,estate_id,name,code')->orderBy('name')->get(['id', 'name', 'code']),
+            'countries'  => Country::orderBy('name')->get(['id', 'name', 'iso_code']),
         ]);
     }
 
@@ -116,6 +119,11 @@ class AdminPropertyController extends Controller
             'location_city'           => ['required', 'string', 'max:100'],
             'location_state'          => ['required', 'string', 'max:100'],
             'location_country'        => ['required', 'string', 'max:100'],
+            'country_id'              => ['nullable', 'integer', 'exists:countries,id'],
+            'state_id'                => ['nullable', 'integer', 'exists:states,id'],
+            'lga_id'                  => ['nullable', 'integer', 'exists:lgas,id'],
+            'locality_id'             => ['nullable', 'integer', 'exists:localities,id'],
+            'district_id'             => ['nullable', 'integer', 'exists:districts,id'],
             'location_postal_code'    => ['nullable', 'string', 'max:30'],
             'latitude'                => ['nullable', 'numeric', 'between:-90,90'],
             'longitude'               => ['nullable', 'numeric', 'between:-180,180'],
@@ -128,6 +136,8 @@ class AdminPropertyController extends Controller
 
             return redirect()->route('admin.properties.edit', $property->uuid)
                 ->with('success', "Property [{$property->title}] created successfully. You can now attach media assets and documentation.");
+        } catch (InvalidGeographyHierarchyException $e) {
+            return redirect()->back()->withInput()->withErrors(['geography' => $e->getMessage()]);
         } catch (PropertyLegalClearanceException|CurrencyMismatchException|PlotInventoryException $e) {
             return redirect()->back()->withInput()->withErrors(['property' => $e->getMessage()]);
         }
@@ -148,6 +158,7 @@ class AdminPropertyController extends Controller
             'structures' => OwnershipStructure::cases(),
             'statuses'   => PropertyStatus::cases(),
             'estates'    => Estate::with('phases:id,estate_id,name,code')->orderBy('name')->get(['id', 'name', 'code']),
+            'countries'  => Country::orderBy('name')->get(['id', 'name', 'iso_code']),
             'plotsCount' => $property->plots()->count(),
         ]);
     }
@@ -183,6 +194,11 @@ class AdminPropertyController extends Controller
             'location_city'           => ['required', 'string', 'max:100'],
             'location_state'          => ['required', 'string', 'max:100'],
             'location_country'        => ['required', 'string', 'max:100'],
+            'country_id'              => ['nullable', 'integer', 'exists:countries,id'],
+            'state_id'                => ['nullable', 'integer', 'exists:states,id'],
+            'lga_id'                  => ['nullable', 'integer', 'exists:lgas,id'],
+            'locality_id'             => ['nullable', 'integer', 'exists:localities,id'],
+            'district_id'             => ['nullable', 'integer', 'exists:districts,id'],
             'location_postal_code'    => ['nullable', 'string', 'max:30'],
             'latitude'                => ['nullable', 'numeric', 'between:-90,90'],
             'longitude'               => ['nullable', 'numeric', 'between:-180,180'],
@@ -194,6 +210,8 @@ class AdminPropertyController extends Controller
             $this->updateAction->execute($property, $validated);
 
             return redirect()->back()->with('success', "Property [{$property->title}] updated successfully.");
+        } catch (InvalidGeographyHierarchyException $e) {
+            return redirect()->back()->withInput()->withErrors(['geography' => $e->getMessage()]);
         } catch (PropertyLegalClearanceException|PlotInventoryException $e) {
             return redirect()->back()->withErrors(['property' => $e->getMessage()]);
         }

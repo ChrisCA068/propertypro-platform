@@ -35,6 +35,11 @@ class PropertyDiscoveryController extends Controller
     {
         $filters = $request->only([
             'keyword',
+            'country_id',
+            'state_id',
+            'lga_id',
+            'locality_id',
+            'district_id',
             'state',
             'city',
             'location',

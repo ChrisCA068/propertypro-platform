@@ -12,6 +12,10 @@ defineProps({
     estates: Object,
     filters: Object,
     statuses: Array,
+    countries: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const showCreateEstate = ref(false);
@@ -25,6 +29,11 @@ const estateForm = useForm({
     city: 'Lagos',
     state: 'Lagos',
     country: 'Nigeria',
+    country_id: '',
+    state_id: '',
+    lga_id: '',
+    locality_id: '',
+    district_id: '',
     total_area_sqm: '',
     title_document_type: 'Certificate of Occupancy (C of O)',
     title_status: 'verified',
@@ -39,6 +48,11 @@ const editEstateForm = useForm({
     city: '',
     state: '',
     country: 'Nigeria',
+    country_id: '',
+    state_id: '',
+    lga_id: '',
+    locality_id: '',
+    district_id: '',
     total_area_sqm: '',
     title_document_type: '',
     title_status: 'verified',
@@ -72,7 +86,67 @@ const submitEstate = () => {
     });
 };
 
-const openEditEstate = (estate) => {
+const geoCache = new Map();
+const createGeo = ref({ states: [], lgas: [], localities: [], districts: [] });
+const editGeo = ref({ states: [], lgas: [], localities: [], districts: [] });
+
+const fetchGeo = async (routeName, params = {}) => {
+    const url = route(routeName, params);
+    if (geoCache.has(url)) return geoCache.get(url);
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const json = res.ok ? await res.json() : { data: [] };
+    const rows = json.data || [];
+    geoCache.set(url, rows);
+    return rows;
+};
+
+const onEstateGeoCountryChange = async (targetForm, geoStateRef) => {
+    targetForm.state_id = '';
+    targetForm.lga_id = '';
+    targetForm.locality_id = '';
+    targetForm.district_id = '';
+    geoStateRef.value = { states: [], lgas: [], localities: [], districts: [] };
+    if (targetForm.country_id) {
+        geoStateRef.value.states = await fetchGeo('geography.states', { country_id: targetForm.country_id });
+    }
+};
+
+const onEstateGeoStateChange = async (targetForm, geoStateRef) => {
+    targetForm.lga_id = '';
+    targetForm.locality_id = '';
+    targetForm.district_id = '';
+    geoStateRef.value.lgas = [];
+    geoStateRef.value.localities = [];
+    geoStateRef.value.districts = [];
+    if (targetForm.state_id) {
+        [geoStateRef.value.lgas, geoStateRef.value.localities] = await Promise.all([
+            fetchGeo('geography.lgas', { state_id: targetForm.state_id }),
+            fetchGeo('geography.localities', { state_id: targetForm.state_id }),
+        ]);
+    }
+};
+
+const onEstateGeoLgaChange = async (targetForm, geoStateRef) => {
+    targetForm.locality_id = '';
+    targetForm.district_id = '';
+    geoStateRef.value.districts = [];
+    if (targetForm.state_id) {
+        geoStateRef.value.localities = await fetchGeo('geography.localities', {
+            state_id: targetForm.state_id,
+            ...(targetForm.lga_id ? { lga_id: targetForm.lga_id } : {}),
+        });
+    }
+};
+
+const onEstateGeoLocalityChange = async (targetForm, geoStateRef) => {
+    targetForm.district_id = '';
+    geoStateRef.value.districts = [];
+    if (targetForm.locality_id) {
+        geoStateRef.value.districts = await fetchGeo('geography.districts', { locality_id: targetForm.locality_id });
+    }
+};
+
+const openEditEstate = async (estate) => {
     editingEstate.value = estate;
     editEstateForm.clearErrors();
     editEstateForm.name = estate.name || '';
@@ -80,12 +154,34 @@ const openEditEstate = (estate) => {
     editEstateForm.city = estate.city || '';
     editEstateForm.state = estate.state || '';
     editEstateForm.country = estate.country || 'Nigeria';
+    editEstateForm.country_id = estate.country_id || '';
+    editEstateForm.state_id = estate.state_id || '';
+    editEstateForm.lga_id = estate.lga_id || '';
+    editEstateForm.locality_id = estate.locality_id || '';
+    editEstateForm.district_id = estate.district_id || '';
     editEstateForm.total_area_sqm = estate.total_area_sqm ?? '';
     editEstateForm.title_document_type = estate.title_document_type || '';
     editEstateForm.title_status = estate.title_status || 'verified';
     editEstateForm.description = estate.description || '';
     editEstateForm.is_featured = Boolean(estate.is_featured);
     editEstateForm.status = estate.status || 'active';
+
+    editGeo.value = { states: [], lgas: [], localities: [], districts: [] };
+    if (editEstateForm.country_id) {
+        editGeo.value.states = await fetchGeo('geography.states', { country_id: editEstateForm.country_id });
+    }
+    if (editEstateForm.state_id) {
+        [editGeo.value.lgas, editGeo.value.localities] = await Promise.all([
+            fetchGeo('geography.lgas', { state_id: editEstateForm.state_id }),
+            fetchGeo('geography.localities', {
+                state_id: editEstateForm.state_id,
+                ...(editEstateForm.lga_id ? { lga_id: editEstateForm.lga_id } : {}),
+            }),
+        ]);
+    }
+    if (editEstateForm.locality_id) {
+        editGeo.value.districts = await fetchGeo('geography.districts', { locality_id: editEstateForm.locality_id });
+    }
 };
 
 const closeEditEstate = () => {
@@ -217,6 +313,44 @@ const submitPhase = () => {
                             :class="fieldClass(Boolean(estateForm.errors.title_document_type))"
                         />
                         <InputError :message="estateForm.errors.title_document_type" class="mt-1" />
+                    </div>
+                    <div v-if="estateForm.errors.geography" class="md:col-span-3 p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold">
+                        {{ estateForm.errors.geography }}
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Country (Hierarchy)</label>
+                        <select v-model="estateForm.country_id" @change="onEstateGeoCountryChange(estateForm, createGeo)" :class="fieldClass(false)">
+                            <option value="">Optional Country</option>
+                            <option v-for="c in countries" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">State (Hierarchy)</label>
+                        <select v-model="estateForm.state_id" @change="onEstateGeoStateChange(estateForm, createGeo)" :disabled="!estateForm.country_id" :class="fieldClass(false, 'disabled:bg-slate-100')">
+                            <option value="">Optional State</option>
+                            <option v-for="s in createGeo.states" :key="s.id" :value="s.id">{{ s.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">LGA</label>
+                        <select v-model="estateForm.lga_id" @change="onEstateGeoLgaChange(estateForm, createGeo)" :disabled="!estateForm.state_id" :class="fieldClass(false, 'disabled:bg-slate-100')">
+                            <option value="">Optional LGA</option>
+                            <option v-for="l in createGeo.lgas" :key="l.id" :value="l.id">{{ l.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Locality</label>
+                        <select v-model="estateForm.locality_id" @change="onEstateGeoLocalityChange(estateForm, createGeo)" :disabled="!estateForm.state_id" :class="fieldClass(false, 'disabled:bg-slate-100')">
+                            <option value="">Optional Locality</option>
+                            <option v-for="loc in createGeo.localities" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">District</label>
+                        <select v-model="estateForm.district_id" :disabled="!estateForm.locality_id" :class="fieldClass(false, 'disabled:bg-slate-100')">
+                            <option value="">Optional District</option>
+                            <option v-for="d in createGeo.districts" :key="d.id" :value="d.id">{{ d.name }}</option>
+                        </select>
                     </div>
                     <div>
                         <label for="create-estate-city" class="block font-bold text-slate-600 uppercase text-[10px] mb-1">City *</label>
@@ -480,6 +614,44 @@ const submitPhase = () => {
                             :class="fieldClass(Boolean(editEstateForm.errors.location_address))"
                         />
                         <InputError :message="editEstateForm.errors.location_address" class="mt-1" />
+                    </div>
+                    <div v-if="editEstateForm.errors.geography" class="sm:col-span-2 p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold">
+                        {{ editEstateForm.errors.geography }}
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Country (Hierarchy)</label>
+                        <select v-model="editEstateForm.country_id" @change="onEstateGeoCountryChange(editEstateForm, editGeo)" :class="fieldClass(false)">
+                            <option value="">Optional Country</option>
+                            <option v-for="c in countries" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">State (Hierarchy)</label>
+                        <select v-model="editEstateForm.state_id" @change="onEstateGeoStateChange(editEstateForm, editGeo)" :disabled="!editEstateForm.country_id" :class="fieldClass(false, 'disabled:bg-slate-100')">
+                            <option value="">Optional State</option>
+                            <option v-for="s in editGeo.states" :key="s.id" :value="s.id">{{ s.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">LGA</label>
+                        <select v-model="editEstateForm.lga_id" @change="onEstateGeoLgaChange(editEstateForm, editGeo)" :disabled="!editEstateForm.state_id" :class="fieldClass(false, 'disabled:bg-slate-100')">
+                            <option value="">Optional LGA</option>
+                            <option v-for="l in editGeo.lgas" :key="l.id" :value="l.id">{{ l.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">Locality</label>
+                        <select v-model="editEstateForm.locality_id" @change="onEstateGeoLocalityChange(editEstateForm, editGeo)" :disabled="!editEstateForm.state_id" :class="fieldClass(false, 'disabled:bg-slate-100')">
+                            <option value="">Optional Locality</option>
+                            <option v-for="loc in editGeo.localities" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">District</label>
+                        <select v-model="editEstateForm.district_id" :disabled="!editEstateForm.locality_id" :class="fieldClass(false, 'disabled:bg-slate-100')">
+                            <option value="">Optional District</option>
+                            <option v-for="d in editGeo.districts" :key="d.id" :value="d.id">{{ d.name }}</option>
+                        </select>
                     </div>
                     <div>
                         <label for="edit-estate-city" class="block font-bold text-slate-600 uppercase text-[10px] mb-1">City *</label>

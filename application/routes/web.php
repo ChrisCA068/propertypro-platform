@@ -16,6 +16,7 @@ use App\Http\Controllers\Agent\AgentEarningsController;
 use App\Http\Controllers\Agent\AgentOnboardingController;
 use App\Http\Controllers\Auth\RoleSwitchController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Geography\GeographyLookupController;
 use App\Http\Controllers\Investor\InvestmentController;
 use App\Http\Controllers\Investor\InvestorDividendController;
 use App\Http\Controllers\Investor\InvestorPortfolioController;
@@ -64,6 +65,14 @@ Route::get('/', function (PropertyDiscoveryService $discoveryService) {
 })->name('welcome');
 
 // Public Property Discovery, Comparison & Detail Routes (static /compare must precede {property:slug})
+Route::prefix('geography')->middleware('throttle:120,1')->name('geography.')->group(function () {
+    Route::get('/countries', [GeographyLookupController::class, 'countries'])->name('countries');
+    Route::get('/states', [GeographyLookupController::class, 'states'])->name('states');
+    Route::get('/lgas', [GeographyLookupController::class, 'lgas'])->name('lgas');
+    Route::get('/localities', [GeographyLookupController::class, 'localities'])->name('localities');
+    Route::get('/districts', [GeographyLookupController::class, 'districts'])->name('districts');
+});
+
 Route::get('/properties', [PropertyDiscoveryController::class, 'index'])->name('properties.index');
 Route::get('/properties/compare', [PropertyDiscoveryController::class, 'compare'])->name('properties.compare');
 Route::get('/properties/{property:slug}', [PropertyDiscoveryController::class, 'show'])->name('properties.show');

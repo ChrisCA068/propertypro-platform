@@ -3,6 +3,7 @@
 namespace App\Domains\Property\Services;
 
 use App\Domains\Audit\Models\AuditLog;
+use App\Domains\Geography\Services\GeographyConsistencyValidator;
 use App\Domains\Property\Enums\PlotStatus;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Exceptions\PlotInventoryException;
@@ -69,7 +70,16 @@ class EstatePlotInventoryService
             throw new PlotInventoryException("Estate code [{$code}] already exists.");
         }
 
-        return DB::transaction(function () use ($data, $actor, $name, $slug, $code) {
+        $geoIds = [
+            'country_id'  => isset($data['country_id']) && $data['country_id'] !== '' ? (int) $data['country_id'] : null,
+            'state_id'    => isset($data['state_id']) && $data['state_id'] !== '' ? (int) $data['state_id'] : null,
+            'lga_id'      => isset($data['lga_id']) && $data['lga_id'] !== '' ? (int) $data['lga_id'] : null,
+            'locality_id' => isset($data['locality_id']) && $data['locality_id'] !== '' ? (int) $data['locality_id'] : null,
+            'district_id' => isset($data['district_id']) && $data['district_id'] !== '' ? (int) $data['district_id'] : null,
+        ];
+        app(GeographyConsistencyValidator::class)->validate($geoIds);
+
+        return DB::transaction(function () use ($data, $actor, $name, $slug, $code, $geoIds) {
             $estate = Estate::create([
                 'uuid'                => (string) Str::uuid(),
                 'name'                => $name,
@@ -79,6 +89,11 @@ class EstatePlotInventoryService
                 'city'                => (string) $data['city'],
                 'state'               => (string) $data['state'],
                 'country'             => (string) ($data['country'] ?? 'Nigeria'),
+                'country_id'          => $geoIds['country_id'],
+                'state_id'            => $geoIds['state_id'],
+                'lga_id'              => $geoIds['lga_id'],
+                'locality_id'         => $geoIds['locality_id'],
+                'district_id'         => $geoIds['district_id'],
                 'total_area_sqm'      => isset($data['total_area_sqm']) ? (float) $data['total_area_sqm'] : null,
                 'title_document_type' => $data['title_document_type'] ?? null,
                 'title_status'        => $data['title_status'] ?? null,

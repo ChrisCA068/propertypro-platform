@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domains\Audit\Models\AuditLog;
+use App\Domains\Geography\Exceptions\InvalidGeographyHierarchyException;
+use App\Domains\Geography\Models\Country;
+use App\Domains\Geography\Services\GeographyConsistencyValidator;
 use App\Domains\Property\Enums\PropertyStatus;
 use App\Domains\Property\Exceptions\PlotInventoryException;
 use App\Domains\Property\Models\Estate;
@@ -34,9 +37,10 @@ class AdminEstateController extends Controller
             ->withQueryString();
 
         return Inertia::render('Admin/Estates/Index', [
-            'estates'  => $estates,
-            'filters'  => $request->only(['status']),
-            'statuses' => collect(PropertyStatus::cases())->map(fn ($s) => ['value' => $s->value, 'label' => $s->label()])->values(),
+            'estates'   => $estates,
+            'filters'   => $request->only(['status']),
+            'statuses'  => collect(PropertyStatus::cases())->map(fn ($s) => ['value' => $s->value, 'label' => $s->label()])->values(),
+            'countries' => Country::orderBy('name')->get(['id', 'name', 'iso_code']),
         ]);
     }
 
@@ -52,6 +56,11 @@ class AdminEstateController extends Controller
             'city'                => ['required', 'string', 'max:100'],
             'state'               => ['required', 'string', 'max:100'],
             'country'             => ['nullable', 'string', 'max:100'],
+            'country_id'          => ['nullable', 'integer', 'exists:countries,id'],
+            'state_id'            => ['nullable', 'integer', 'exists:states,id'],
+            'lga_id'              => ['nullable', 'integer', 'exists:lgas,id'],
+            'locality_id'         => ['nullable', 'integer', 'exists:localities,id'],
+            'district_id'         => ['nullable', 'integer', 'exists:districts,id'],
             'total_area_sqm'      => ['nullable', 'numeric', 'min:1'],
             'title_document_type' => ['nullable', 'string', 'max:100'],
             'title_status'        => ['nullable', 'string', 'max:60'],
@@ -64,6 +73,8 @@ class AdminEstateController extends Controller
             $estate = $this->inventoryService->createEstate($validated, $request->user());
 
             return back()->with('success', "Estate [{$estate->name}] created successfully.");
+        } catch (InvalidGeographyHierarchyException $e) {
+            return back()->withInput()->withErrors(['geography' => $e->getMessage()]);
         } catch (PlotInventoryException $e) {
             return back()->withInput()->withErrors(['estate' => $e->getMessage()]);
         }
@@ -80,6 +91,11 @@ class AdminEstateController extends Controller
             'city'                => ['required', 'string', 'max:100'],
             'state'               => ['required', 'string', 'max:100'],
             'country'             => ['nullable', 'string', 'max:100'],
+            'country_id'          => ['nullable', 'integer', 'exists:countries,id'],
+            'state_id'            => ['nullable', 'integer', 'exists:states,id'],
+            'lga_id'              => ['nullable', 'integer', 'exists:lgas,id'],
+            'locality_id'         => ['nullable', 'integer', 'exists:localities,id'],
+            'district_id'         => ['nullable', 'integer', 'exists:districts,id'],
             'total_area_sqm'      => ['nullable', 'numeric', 'min:1'],
             'title_document_type' => ['nullable', 'string', 'max:100'],
             'title_status'        => ['nullable', 'string', 'max:60'],
@@ -88,22 +104,42 @@ class AdminEstateController extends Controller
             'status'              => ['nullable', Rule::enum(PropertyStatus::class)],
         ]);
 
-        DB::transaction(function () use ($request, $estate, $validated) {
-            $old = $estate->only(array_keys($validated));
-            $estate->update($validated);
+        try {
+            DB::transaction(function () use ($request, $estate, $validated) {
+                $lockedEstate = Estate::lockForUpdate()->findOrFail($estate->id);
+                $geoKeys = ['country_id', 'state_id', 'lga_id', 'locality_id', 'district_id'];
+                $mergedGeo = [];
 
-            AuditLog::create([
-                'actor_id'    => $request->user()->id,
-                'action'      => 'estate.updated',
-                'entity_type' => Estate::class,
-                'entity_id'   => $estate->id,
-                'old_values'  => $old,
-                'new_values'  => $estate->only(array_keys($validated)),
-                'ip_address'  => $request->ip(),
-                'user_agent'  => $request->userAgent(),
-                'created_at'  => now(),
-            ]);
-        });
+                foreach ($geoKeys as $geoKey) {
+                    if (array_key_exists($geoKey, $validated)) {
+                        $val = $validated[$geoKey];
+                        $validated[$geoKey] = $val !== null && $val !== '' ? (int) $val : null;
+                        $mergedGeo[$geoKey] = $validated[$geoKey];
+                    } else {
+                        $mergedGeo[$geoKey] = $lockedEstate->{$geoKey};
+                    }
+                }
+
+                app(GeographyConsistencyValidator::class)->validate($mergedGeo);
+
+                $old = $lockedEstate->only(array_keys($validated));
+                $lockedEstate->update($validated);
+
+                AuditLog::create([
+                    'actor_id'    => $request->user()->id,
+                    'action'      => 'estate.updated',
+                    'entity_type' => Estate::class,
+                    'entity_id'   => $lockedEstate->id,
+                    'old_values'  => $old,
+                    'new_values'  => $lockedEstate->only(array_keys($validated)),
+                    'ip_address'  => $request->ip(),
+                    'user_agent'  => $request->userAgent(),
+                    'created_at'  => now(),
+                ]);
+            });
+        } catch (InvalidGeographyHierarchyException $e) {
+            return back()->withInput()->withErrors(['geography' => $e->getMessage()]);
+        }
 
         return back()->with('success', "Estate [{$estate->name}] updated.");
     }

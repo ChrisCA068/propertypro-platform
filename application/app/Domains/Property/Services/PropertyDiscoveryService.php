@@ -2,6 +2,7 @@
 
 namespace App\Domains\Property\Services;
 
+use App\Domains\Geography\Models\Country;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\Property\Enums\InvestmentModel;
 use App\Domains\Property\Enums\PlotStatus;
@@ -230,7 +231,10 @@ class PropertyDiscoveryService
             ->pluck('location_state')
             ->values();
 
+        $countries = Country::orderBy('name')->get(['id', 'name', 'iso_code']);
+
         return [
+            'countries'        => $countries,
             'states'           => $states,
             'propertyTypes'    => collect(PropertyType::cases())->map(fn ($t) => ['value' => $t->value, 'label' => $t->label()])->values(),
             'investmentModels' => collect(InvestmentModel::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()])->values(),

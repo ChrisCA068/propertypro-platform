@@ -25,6 +25,7 @@ const props = defineProps({
     filterOptions: {
         type: Object,
         default: () => ({
+            countries: [],
             states: [],
             propertyTypes: [],
             investmentModels: [],
@@ -53,12 +54,46 @@ const {
     clearCompareWarning,
 } = useCompareStore();
 
-onMounted(() => {
+const geoStates = ref([]);
+const geoLgas = ref([]);
+const geoLocalities = ref([]);
+const geoDistricts = ref([]);
+const geoCache = new Map();
+
+const fetchGeo = async (routeName, params = {}) => {
+    const url = route(routeName, params);
+    if (geoCache.has(url)) return geoCache.get(url);
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const json = res.ok ? await res.json() : { data: [] };
+    const rows = json.data || [];
+    geoCache.set(url, rows);
+    return rows;
+};
+
+onMounted(async () => {
     syncFromStorage();
+    if (formFilters.value.country_id) {
+        geoStates.value = await fetchGeo('geography.states', { country_id: formFilters.value.country_id });
+    }
+    if (formFilters.value.state_id) {
+        geoLgas.value = await fetchGeo('geography.lgas', { state_id: formFilters.value.state_id });
+        geoLocalities.value = await fetchGeo('geography.localities', {
+            state_id: formFilters.value.state_id,
+            ...(formFilters.value.lga_id ? { lga_id: formFilters.value.lga_id } : {}),
+        });
+    }
+    if (formFilters.value.locality_id) {
+        geoDistricts.value = await fetchGeo('geography.districts', { locality_id: formFilters.value.locality_id });
+    }
 });
 
 const formFilters = ref({
     keyword: props.filters.keyword || '',
+    country_id: props.filters.country_id || '',
+    state_id: props.filters.state_id || '',
+    lga_id: props.filters.lga_id || '',
+    locality_id: props.filters.locality_id || '',
+    district_id: props.filters.district_id || '',
     state: props.filters.state || '',
     city: props.filters.city || '',
     location: props.filters.location || '',
@@ -74,6 +109,55 @@ const formFilters = ref({
     estate_id: props.filters.estate_id || '',
     sort: props.filters.sort || 'newest',
 });
+
+const onGeoCountryChange = async () => {
+    formFilters.value.state_id = '';
+    formFilters.value.lga_id = '';
+    formFilters.value.locality_id = '';
+    formFilters.value.district_id = '';
+    geoStates.value = [];
+    geoLgas.value = [];
+    geoLocalities.value = [];
+    geoDistricts.value = [];
+    if (formFilters.value.country_id) {
+        geoStates.value = await fetchGeo('geography.states', { country_id: formFilters.value.country_id });
+    }
+};
+
+const onGeoStateChange = async () => {
+    formFilters.value.lga_id = '';
+    formFilters.value.locality_id = '';
+    formFilters.value.district_id = '';
+    geoLgas.value = [];
+    geoLocalities.value = [];
+    geoDistricts.value = [];
+    if (formFilters.value.state_id) {
+        [geoLgas.value, geoLocalities.value] = await Promise.all([
+            fetchGeo('geography.lgas', { state_id: formFilters.value.state_id }),
+            fetchGeo('geography.localities', { state_id: formFilters.value.state_id }),
+        ]);
+    }
+};
+
+const onGeoLgaChange = async () => {
+    formFilters.value.locality_id = '';
+    formFilters.value.district_id = '';
+    geoDistricts.value = [];
+    if (formFilters.value.state_id) {
+        geoLocalities.value = await fetchGeo('geography.localities', {
+            state_id: formFilters.value.state_id,
+            ...(formFilters.value.lga_id ? { lga_id: formFilters.value.lga_id } : {}),
+        });
+    }
+};
+
+const onGeoLocalityChange = async () => {
+    formFilters.value.district_id = '';
+    geoDistricts.value = [];
+    if (formFilters.value.locality_id) {
+        geoDistricts.value = await fetchGeo('geography.districts', { locality_id: formFilters.value.locality_id });
+    }
+};
 
 const applyFilters = () => {
     const cleanParams = {};
@@ -258,6 +342,41 @@ const toggleFavourite = (property) => {
 
                 <!-- Expandable Advanced Facets -->
                 <div v-show="showAdvancedFilters" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100 text-xs">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Country</label>
+                        <select v-model="formFilters.country_id" @change="onGeoCountryChange" class="w-full text-xs rounded-xl border-slate-200">
+                            <option value="">All Countries</option>
+                            <option v-for="c in filterOptions.countries" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Geo State</label>
+                        <select v-model="formFilters.state_id" @change="onGeoStateChange" :disabled="!formFilters.country_id" class="w-full text-xs rounded-xl border-slate-200 disabled:bg-slate-50">
+                            <option value="">All States</option>
+                            <option v-for="s in geoStates" :key="s.id" :value="s.id">{{ s.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">LGA</label>
+                        <select v-model="formFilters.lga_id" @change="onGeoLgaChange" :disabled="!formFilters.state_id" class="w-full text-xs rounded-xl border-slate-200 disabled:bg-slate-50">
+                            <option value="">All LGAs</option>
+                            <option v-for="l in geoLgas" :key="l.id" :value="l.id">{{ l.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Locality</label>
+                        <select v-model="formFilters.locality_id" @change="onGeoLocalityChange" :disabled="!formFilters.state_id" class="w-full text-xs rounded-xl border-slate-200 disabled:bg-slate-50">
+                            <option value="">All Localities</option>
+                            <option v-for="loc in geoLocalities" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">District</label>
+                        <select v-model="formFilters.district_id" :disabled="!formFilters.locality_id" class="w-full text-xs rounded-xl border-slate-200 disabled:bg-slate-50">
+                            <option value="">All Districts</option>
+                            <option v-for="d in geoDistricts" :key="d.id" :value="d.id">{{ d.name }}</option>
+                        </select>
+                    </div>
                     <div>
                         <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">City</label>
                         <input v-model="formFilters.city" type="text" placeholder="e.g. Lekki, Abuja" class="w-full text-xs rounded-xl border-slate-200" />
