@@ -178,6 +178,23 @@ const roleBadge = computed(() => {
                             </svg>
                             <span v-if="!sidebarCollapsed" class="truncate">Discover Properties</span>
                         </Link>
+
+                        <Link
+                            v-if="$page.props.auth.user?.has_partner_portal"
+                            :href="route('partner.portal.index')"
+                            :class="[
+                                route().current('partner.*')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm shadow-blue-500/20'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Partner Portal' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h18M3 12h18M3 17h18" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Partner Portal</span>
+                        </Link>
                     </div>
 
                     <!-- Investor Wealth Portal (Visible to Investors & Super Admins) -->

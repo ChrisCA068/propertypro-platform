@@ -154,6 +154,29 @@ const submitFeed = () => {
 const updateFeedStatus = (partner, feed, status) => {
     router.patch(route('admin.partners.feeds.status', [partner.id, feed.id]), { status }, { preserveScroll: true });
 };
+
+const csvModalTarget = ref(null);
+const csvForm = useForm({
+    file: null,
+});
+
+const openCsvModal = (partner, feed) => {
+    csvModalTarget.value = { partner, feed };
+    csvForm.reset();
+    csvForm.clearErrors();
+};
+
+const submitAdminCsv = () => {
+    if (!csvModalTarget.value) return;
+    csvForm.post(route('admin.partners.feeds.upload_csv', [csvModalTarget.value.partner.id, csvModalTarget.value.feed.id]), {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            csvModalTarget.value = null;
+            csvForm.reset();
+        },
+    });
+};
 </script>
 
 <template>
@@ -175,8 +198,8 @@ const updateFeedStatus = (partner, feed, status) => {
         <div class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <FlashBanner />
 
-            <div v-if="$page.props.errors?.geography || $page.props.errors?.partner || $page.props.errors?.membership || $page.props.errors?.feed" class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold">
-                {{ $page.props.errors.geography || $page.props.errors.partner || $page.props.errors.membership || $page.props.errors.feed }}
+            <div v-if="$page.props.errors?.geography || $page.props.errors?.partner || $page.props.errors?.membership || $page.props.errors?.feed || $page.props.errors?.file" class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold">
+                {{ $page.props.errors.geography || $page.props.errors.partner || $page.props.errors.membership || $page.props.errors.feed || $page.props.errors.file }}
             </div>
 
             <!-- Register Partner -->
@@ -289,6 +312,7 @@ const updateFeedStatus = (partner, feed, status) => {
                                             <button v-if="f.status !== 'active'" type="button" @click="updateFeedStatus(p, f, 'active')" class="text-emerald-600 font-bold hover:underline">Activate</button>
                                             <button v-if="f.status !== 'paused'" type="button" @click="updateFeedStatus(p, f, 'paused')" class="text-amber-600 font-bold hover:underline">Pause</button>
                                             <button v-if="f.status !== 'disabled'" type="button" @click="updateFeedStatus(p, f, 'disabled')" class="text-rose-600 font-bold hover:underline">Disable</button>
+                                            <button v-if="f.source_type === 'csv_upload' && f.status === 'active'" type="button" @click="openCsvModal(p, f)" class="text-blue-600 font-bold hover:underline">Upload CSV</button>
                                             <Link :href="route('admin.partners.feeds.imports', [p.id, f.id])" class="text-indigo-600 font-bold hover:underline">Review Imports</Link>
                                         </div>
                                     </div>
@@ -361,6 +385,22 @@ const updateFeedStatus = (partner, feed, status) => {
                     <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <button type="button" @click="feedModalPartner = null" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
                         <button type="submit" :disabled="feedForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Create Feed</button>
+                    </div>
+                </form>
+            </div>
+        </Modal>
+        <Modal :show="Boolean(csvModalTarget)" max-width="md" @close="csvModalTarget = null">
+            <div v-if="csvModalTarget" class="p-6 space-y-4 text-xs">
+                <h3 class="text-base font-bold text-slate-900">Upload CSV for {{ csvModalTarget.feed.name }}</h3>
+                <form @submit.prevent="submitAdminCsv" class="space-y-3">
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">CSV File (.csv) *</label>
+                        <input type="file" accept=".csv,text/csv" required @change="(e) => { csvForm.file = e.target.files[0] || null; }" class="w-full text-xs" />
+                        <div v-if="csvForm.errors.file" class="text-rose-600 mt-1">{{ csvForm.errors.file }}</div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                        <button type="button" @click="csvModalTarget = null" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
+                        <button type="submit" :disabled="csvForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Upload CSV</button>
                     </div>
                 </form>
             </div>

@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Domains\Partner\Enums\PartnerMemberStatus;
+use App\Domains\Partner\Enums\PartnerVerificationStatus;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -76,6 +78,10 @@ class HandleInertiaRequests extends Middleware
                     'agent_status'        => $user->agentProfile?->agent_status?->value,
                     'kyc_status'          => $user->kycProfile?->kyc_status?->value ?? 'unsubmitted',
                     'email_verified'      => $user->hasVerifiedEmail(),
+                    'has_partner_portal'  => $user->partnerMemberships()
+                        ->where('status', PartnerMemberStatus::ACTIVE)
+                        ->whereHas('partner', fn ($q) => $q->where('verification_status', PartnerVerificationStatus::VERIFIED))
+                        ->exists(),
                 ] : null,
             ],
             'flash' => [

@@ -40,6 +40,29 @@ const submitBatch = () => {
         },
     });
 };
+
+const csvModalFeed = ref(null);
+const csvForm = useForm({
+    file: null,
+});
+
+const openCsvModal = (feed) => {
+    csvModalFeed.value = feed;
+    csvForm.reset();
+    csvForm.clearErrors();
+};
+
+const submitCsv = () => {
+    if (!activePartner.value || !csvModalFeed.value) return;
+    csvForm.post(route('partner.feeds.upload_csv', [activePartner.value.id, csvModalFeed.value.id]), {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            csvModalFeed.value = null;
+            csvForm.reset();
+        },
+    });
+};
 </script>
 
 <template>
@@ -67,8 +90,8 @@ const submitBatch = () => {
         <div class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <FlashBanner />
 
-            <div v-if="$page.props.errors?.feed" class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold">
-                {{ $page.props.errors.feed }}
+            <div v-if="$page.props.errors?.feed || $page.props.errors?.file" class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold">
+                {{ $page.props.errors.feed || $page.props.errors.file }}
             </div>
 
             <div v-if="!activePartner" class="bg-white p-8 rounded-2xl border border-slate-200/80 text-center text-xs text-slate-500">
@@ -127,6 +150,14 @@ const submitBatch = () => {
                                     >
                                         <Upload class="h-3 w-3" /> Submit JSON
                                     </button>
+                                    <button
+                                        v-if="activePartner.can_submit && f.source_type === 'csv_upload' && f.status === 'active'"
+                                        type="button"
+                                        @click="openCsvModal(f)"
+                                        class="inline-flex items-center gap-1 text-emerald-600 font-bold hover:underline"
+                                    >
+                                        <Upload class="h-3 w-3" /> Upload CSV
+                                    </button>
                                 </td>
                             </tr>
                         </tbody>
@@ -150,6 +181,24 @@ const submitBatch = () => {
                     <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <button type="button" @click="submitModalFeed = null" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
                         <button type="submit" :disabled="ingestForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Submit Batch</button>
+                    </div>
+                </form>
+            </div>
+        </Modal>
+
+        <Modal :show="Boolean(csvModalFeed)" max-width="md" @close="csvModalFeed = null">
+            <div v-if="csvModalFeed" class="p-6 space-y-4 text-xs">
+                <h3 class="text-base font-bold text-slate-900">Upload CSV Batch — {{ csvModalFeed.name }}</h3>
+                <p class="text-slate-500">Upload a UTF-8 `.csv` file (max 2 MB, up to 100 rows). New listings always enter as <strong>DRAFT</strong>.</p>
+                <form @submit.prevent="submitCsv" class="space-y-3">
+                    <div>
+                        <label class="block font-bold text-slate-600 uppercase text-[10px] mb-1">CSV File (.csv) *</label>
+                        <input type="file" accept=".csv,text/csv" required @change="(e) => { csvForm.file = e.target.files[0] || null; }" class="w-full text-xs" />
+                        <div v-if="csvForm.errors.file" class="text-rose-600 mt-1">{{ csvForm.errors.file }}</div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                        <button type="button" @click="csvModalFeed = null" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">Cancel</button>
+                        <button type="submit" :disabled="csvForm.processing" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">Upload CSV</button>
                     </div>
                 </form>
             </div>

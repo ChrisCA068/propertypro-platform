@@ -9,6 +9,7 @@ use App\Domains\Partner\Enums\ImportItemStatus;
 use App\Domains\Partner\Models\Partner;
 use App\Domains\Partner\Models\PartnerListingFeed;
 use App\Domains\Partner\Models\PartnerListingImport;
+use App\Domains\Partner\Services\PartnerCsvFeedParserService;
 use App\Domains\Partner\Services\PartnerListingFeedIngestionService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +23,7 @@ class AdminPartnerFeedController extends Controller
 {
     public function __construct(
         private readonly PartnerListingFeedIngestionService $ingestionService,
+        private readonly PartnerCsvFeedParserService $csvParser,
     ) {}
 
     public function imports(Request $request, Partner $partner, PartnerListingFeed $feed): Response
@@ -168,6 +170,50 @@ class AdminPartnerFeedController extends Controller
             );
         } catch (InvalidArgumentException $e) {
             return back()->withInput()->withErrors(['feed' => $e->getMessage()]);
+        }
+    }
+
+    public function uploadCsv(Request $request, Partner $partner, PartnerListingFeed $feed): RedirectResponse
+    {
+        abort_if($feed->partner_id !== $partner->id, 404);
+
+        if ($feed->source_type !== FeedSourceType::CSV_UPLOAD) {
+            return back()->withErrors([
+                'file' => 'CSV uploads are only accepted on feeds with source type csv_upload.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'extensions:csv', 'max:2048'],
+        ]);
+
+        try {
+            $items = $this->csvParser->parseUploadedFile($validated['file']);
+            $summary = $this->ingestionService->ingest($feed, $items, $request->user());
+
+            AuditLog::create([
+                'actor_id'    => $request->user()->id,
+                'action'      => 'partner.feed.csv_uploaded',
+                'entity_type' => PartnerListingFeed::class,
+                'entity_id'   => $feed->id,
+                'old_values'  => null,
+                'new_values'  => [
+                    'partner_id' => $partner->id,
+                    'feed_id'    => $feed->id,
+                    'item_count' => count($items),
+                    'summary'    => $summary,
+                ],
+                'ip_address'  => $request->ip(),
+                'user_agent'  => $request->userAgent(),
+                'created_at'  => now(),
+            ]);
+
+            return back()->with(
+                'success',
+                "CSV batch processed: imported={$summary['imported']}, updated={$summary['updated']}, skipped={$summary['skipped_unchanged']}, rejected={$summary['rejected']}."
+            );
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
         }
     }
 }

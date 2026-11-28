@@ -143,6 +143,7 @@ Route::middleware(['auth', 'account.active', 'verified'])->prefix('partner')->na
     Route::get('/', [PartnerPortalController::class, 'index'])->name('portal.index');
     Route::get('/{partner}/feeds/{feed}/imports', [PartnerPortalController::class, 'imports'])->name('feeds.imports');
     Route::post('/{partner}/feeds/{feed}/ingest', [PartnerPortalController::class, 'ingest'])->name('feeds.ingest');
+    Route::post('/{partner}/feeds/{feed}/upload-csv', [PartnerPortalController::class, 'uploadCsv'])->name('feeds.upload_csv');
 });
 
 // Agent Onboarding & Earnings Routes
@@ -187,6 +188,7 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         Route::get('/{partner}/feeds/{feed}/imports', [AdminPartnerFeedController::class, 'imports'])->name('feeds.imports');
         Route::patch('/{partner}/feeds/{feed}/status', [AdminPartnerFeedController::class, 'updateStatus'])->name('feeds.status');
         Route::post('/{partner}/feeds/{feed}/ingest', [AdminPartnerFeedController::class, 'ingest'])->name('feeds.ingest');
+        Route::post('/{partner}/feeds/{feed}/upload-csv', [AdminPartnerFeedController::class, 'uploadCsv'])->name('feeds.upload_csv');
     });
 
     // KYC & Onboarding Compliance Desk
