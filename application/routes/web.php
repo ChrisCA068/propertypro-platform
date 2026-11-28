@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminConfigurationController;
 use App\Http\Controllers\Admin\AdminEstateController;
+use App\Http\Controllers\Admin\AdminGeographyController;
 use App\Http\Controllers\Admin\AdminInspectionController;
 use App\Http\Controllers\Admin\AdminKycController;
 use App\Http\Controllers\Admin\AdminLegalClearanceController;
@@ -190,6 +191,30 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
         Route::get('/properties/{property:uuid}/rental-distributions', [AdminRentalDistributionController::class, 'index'])->name('admin.properties.rental-distributions.index');
         Route::post('/properties/{property:uuid}/rental-distributions', [AdminRentalDistributionController::class, 'store'])->name('admin.properties.rental-distributions.store');
         Route::post('/rental-distributions/{distribution:uuid}/execute', [AdminRentalDistributionController::class, 'execute'])->name('admin.rental-distributions.execute');
+    });
+
+    // Geography Hierarchy Management (Requires manage_geography permission)
+    Route::middleware('permission:manage_geography')->prefix('geography')->name('admin.geography.')->group(function () {
+        Route::get('/', [AdminGeographyController::class, 'index'])->name('index');
+        Route::post('/countries', [AdminGeographyController::class, 'storeCountry'])->name('countries.store');
+        Route::put('/countries/{country}', [AdminGeographyController::class, 'updateCountry'])->name('countries.update');
+        Route::delete('/countries/{country}', [AdminGeographyController::class, 'destroyCountry'])->name('countries.destroy');
+
+        Route::post('/states', [AdminGeographyController::class, 'storeState'])->name('states.store');
+        Route::put('/states/{state}', [AdminGeographyController::class, 'updateState'])->name('states.update');
+        Route::delete('/states/{state}', [AdminGeographyController::class, 'destroyState'])->name('states.destroy');
+
+        Route::post('/lgas', [AdminGeographyController::class, 'storeLga'])->name('lgas.store');
+        Route::put('/lgas/{lga}', [AdminGeographyController::class, 'updateLga'])->name('lgas.update');
+        Route::delete('/lgas/{lga}', [AdminGeographyController::class, 'destroyLga'])->name('lgas.destroy');
+
+        Route::post('/localities', [AdminGeographyController::class, 'storeLocality'])->name('localities.store');
+        Route::put('/localities/{locality}', [AdminGeographyController::class, 'updateLocality'])->name('localities.update');
+        Route::delete('/localities/{locality}', [AdminGeographyController::class, 'destroyLocality'])->name('localities.destroy');
+
+        Route::post('/districts', [AdminGeographyController::class, 'storeDistrict'])->name('districts.store');
+        Route::put('/districts/{district}', [AdminGeographyController::class, 'updateDistrict'])->name('districts.update');
+        Route::delete('/districts/{district}', [AdminGeographyController::class, 'destroyDistrict'])->name('districts.destroy');
     });
 
     // Estate, Property & Plot Inventory Management (Requires manage_properties permission)

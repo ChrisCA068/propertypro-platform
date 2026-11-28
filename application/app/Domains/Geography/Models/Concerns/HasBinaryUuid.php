@@ -10,6 +10,11 @@ use Illuminate\Support\Str;
  */
 trait HasBinaryUuid
 {
+    protected function initializeHasBinaryUuid(): void
+    {
+        $this->makeHidden(['uuid']);
+    }
+
     protected static function bootHasBinaryUuid(): void
     {
         static::creating(function (Model $model): void {
