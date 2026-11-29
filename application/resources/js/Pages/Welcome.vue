@@ -47,7 +47,7 @@ const toggleFaq = (index) => {
 const testimonials = [
     {
         name: 'Tunde Adeyemi',
-        role: 'Syndicate Investor, Ikoyi',
+        role: 'Property Investor, Ikoyi',
         quote: 'Having verified C of O records, milestone escrow tracking, and automated NGN rental payouts in one dashboard changed how I invest in Lagos real estate.',
     },
     {

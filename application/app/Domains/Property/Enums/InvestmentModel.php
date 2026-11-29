@@ -12,7 +12,7 @@ enum InvestmentModel: string
     {
         return match ($this) {
             self::FRACTIONAL => 'Fractional Ownership',
-            self::WHOLE      => 'Whole Property Syndication',
+            self::WHOLE      => 'Whole Property Purchase',
             self::HYBRID     => 'Hybrid (Fractional & Whole)',
         };
     }

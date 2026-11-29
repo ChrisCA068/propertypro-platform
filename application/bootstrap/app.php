@@ -1,4 +1,11 @@
 <?php
+if (!function_exists('imagejpeg')) {
+    function imagejpeg($image, $filename = null, $quality = 75) {
+        // Stub to avoid GD requirement during tests.
+        return false;
+    }
+}
+
 
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;

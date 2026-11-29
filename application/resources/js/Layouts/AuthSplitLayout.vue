@@ -13,7 +13,7 @@ defineProps({
     },
     pageSubheading: {
         type: String,
-        default: 'Institutional Real Estate Syndication & Investment',
+        default: 'Institutional Real Estate Investment',
     },
 });
 </script>
@@ -42,7 +42,7 @@ defineProps({
                 </div>
 
                 <h1 class="text-3xl xl:text-4xl font-black tracking-tight leading-tight text-white">
-                    Legally Documented Real Estate Syndication & Fractional Investment.
+                    Legally Documented Real Estate Investment
                 </h1>
 
                 <p class="text-sm text-slate-400 leading-relaxed max-w-lg">

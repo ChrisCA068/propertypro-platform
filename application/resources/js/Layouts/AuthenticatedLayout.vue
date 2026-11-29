@@ -180,7 +180,7 @@ const roleBadge = computed(() => {
                         </Link>
 
                         <Link
-                            v-if="$page.props.auth.user?.has_partner_portal"
+                            v-if="$page.props.auth.user?.has_partner_portal && !isSuperAdmin"
                             :href="route('partner.portal.index')"
                             :class="[
                                 route().current('partner.*')
@@ -198,7 +198,7 @@ const roleBadge = computed(() => {
                     </div>
 
                     <!-- Investor Wealth Portal (Visible to Investors & Super Admins) -->
-                    <div v-if="isInvestor || isSuperAdmin" class="space-y-1">
+                    <div v-if="isInvestor && !isSuperAdmin" class="space-y-1">
                         <div v-if="!sidebarCollapsed" class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">
                             Investor Wealth
                         </div>
@@ -915,6 +915,25 @@ const roleBadge = computed(() => {
                         </div>
                     </div>
                 </footer>
+
+                        <!-- Settings (Super Admin only) -->
+                        <Link
+                            :href="route('settings.index')"
+                            :class="[
+                                route().current('settings.index')
+                                    ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Settings' : ''"
+                            v-if="isSuperAdmin"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M12 8v4l3 3m6-6a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Settings</span>
+                        </Link>
             </div>
         </div>
     </div>

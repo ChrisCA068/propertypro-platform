@@ -34,7 +34,7 @@ defineProps({
                 <span class="font-extrabold text-lg tracking-tight" :class="textColor">Property<span class="text-blue-500">Pro</span></span>
                 <span class="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-400 ring-1 ring-inset ring-blue-500/30">PRO</span>
             </div>
-            <span class="text-[9px] font-semibold tracking-widest text-slate-400 uppercase mt-0.5">Asset Syndication</span>
+            <span class="text-[9px] font-semibold tracking-widest text-slate-400 uppercase mt-0.5">Real Estate Investment</span>
         </div>
     </div>
 </template>
