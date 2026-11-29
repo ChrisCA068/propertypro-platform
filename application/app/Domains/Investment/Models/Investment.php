@@ -85,6 +85,14 @@ class Investment extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /**
+     * Instalments belonging to this investment.
+     */
+    public function instalments(): HasMany
+    {
+        return $this->hasMany(\App\Domains\Investment\Models\Instalment::class);
+    }
+
     public function exit(): BelongsTo
     {
         return $this->belongsTo(PropertyExit::class, 'exit_id');

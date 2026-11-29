@@ -125,6 +125,11 @@ Route::middleware(['auth', 'account.active', 'verified'])->prefix('investor')->g
 
 // Investor Portfolio & Financial Investments (Guarded by Financial Access Gate)
 Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->prefix('investor')->group(function () {
+    // Instalment management routes
+    Route::get('/instalments', [\App\Http\Controllers\Investor\InstalmentController::class, 'index'])->name('investor.instalments');
+    Route::get('/instalments/{instalment}', [\App\Http\Controllers\Investor\InstalmentController::class, 'show'])->name('investor.instalments.show');
+    Route::post('/instalments/{instalment}/pay', [\App\Http\Controllers\Investor\InstalmentController::class, 'pay'])->name('investor.instalments.pay');
+    // Existing investor routes follow
     Route::get('/portfolio', [InvestorPortfolioController::class, 'index'])->name('investor.portfolio');
     Route::get('/ownership-register', [LegalOwnershipController::class, 'index'])->name('investor.ownership.index');
     Route::get('/ownership-documents/{document:uuid}/download', [LegalOwnershipController::class, 'downloadDocument'])->name('investor.ownership.document.download');

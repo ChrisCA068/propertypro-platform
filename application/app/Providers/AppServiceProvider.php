@@ -11,7 +11,8 @@ use App\Domains\KYC\Models\KycDocument;
 use App\Models\User;
 use App\Notifications\PlatformAlertNotification;
 use App\Policies\KycDocumentPolicy;
-use App\Policies\UserPolicy;
+use App\Domains\Investment\Models\Instalment;
+use App\Policies\InstalmentPolicy;
 use App\Support\SafeNotificationDispatcher;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -52,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Register domain policies
+        Gate::policy(Instalment::class, InstalmentPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(KycDocument::class, KycDocumentPolicy::class);
 
