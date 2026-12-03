@@ -3,6 +3,7 @@
 namespace App\Domains\Payment\Models;
 
 use App\Domains\Financial\Models\Currency;
+use App\Domains\Investment\Models\Instalment;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\Payment\Enums\PaymentMethod;
 use App\Domains\Payment\Enums\PaymentStatus;
@@ -22,6 +23,7 @@ class Payment extends Model
     protected $fillable = [
         'uuid',
         'investment_id',
+        'instalment_id',
         'user_id',
         'method',
         'currency',
@@ -84,6 +86,11 @@ class Payment extends Model
     public function investment(): BelongsTo
     {
         return $this->belongsTo(Investment::class);
+    }
+
+    public function instalment(): BelongsTo
+    {
+        return $this->belongsTo(Instalment::class, 'instalment_id');
     }
 
     public function user(): BelongsTo

@@ -90,7 +90,7 @@ class Investment extends Model
      */
     public function instalments(): HasMany
     {
-        return $this->hasMany(\App\Domains\Investment\Models\Instalment::class);
+        return $this->hasMany(Instalment::class)->orderBy('instalment_number');
     }
 
     public function exit(): BelongsTo

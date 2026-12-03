@@ -7,6 +7,7 @@ use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\Investment\Exceptions\InsufficientPropertyUnitsException;
 use App\Domains\Investment\Exceptions\PropertyNotInvestableException;
 use App\Domains\Investment\Models\Investment;
+use App\Domains\Investment\Services\InstalmentScheduleService;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Property\Enums\InvestmentModel;
@@ -18,6 +19,12 @@ use Illuminate\Support\Str;
 
 class CreateInvestmentOrderAction
 {
+    public function __construct(
+        protected ?InstalmentScheduleService $instalmentScheduleService = null
+    ) {
+        $this->instalmentScheduleService ??= new InstalmentScheduleService();
+    }
+
     /**
      * Creates an investment order with pessimistic unit locking and temporary reservation.
      *
@@ -25,6 +32,8 @@ class CreateInvestmentOrderAction
      * @param Property $property
      * @param int $unitsCount
      * @param InvestmentModel|null $preferredModel
+     * @param string $paymentPlan 'outright' or 'instalments'
+     * @param int $instalmentCount Number of instalments when $paymentPlan === 'instalments'
      * @return Investment
      * @throws PropertyNotInvestableException
      * @throws InsufficientPropertyUnitsException
@@ -33,9 +42,11 @@ class CreateInvestmentOrderAction
         User $user,
         Property $property,
         int $unitsCount = 1,
-        ?InvestmentModel $preferredModel = null
+        ?InvestmentModel $preferredModel = null,
+        string $paymentPlan = 'outright',
+        int $instalmentCount = 3
     ): Investment {
-        return DB::transaction(function () use ($user, $property, $unitsCount, $preferredModel) {
+        return DB::transaction(function () use ($user, $property, $unitsCount, $preferredModel, $paymentPlan, $instalmentCount) {
             $lockedProperty = Property::lockForUpdate()->findOrFail($property->id);
 
             if (strtoupper((string) $lockedProperty->currency) !== 'NGN') {
@@ -95,7 +106,20 @@ class CreateInvestmentOrderAction
                 ]);
             }
 
-            return Investment::create([
+            $isInstalmentPlan = $paymentPlan === 'instalments';
+            if ($isInstalmentPlan) {
+                if (! $lockedProperty->supports_instalments) {
+                    throw new PropertyNotInvestableException(
+                        "Property [{$lockedProperty->title}] does not support instalment payment plans."
+                    );
+                }
+
+                if ($instalmentCount < 2 || $instalmentCount > 12) {
+                    throw new PropertyNotInvestableException('Instalment plans must contain between 2 and 12 scheduled instalments.');
+                }
+            }
+
+            $investment = Investment::create([
                 'uuid'             => (string) Str::uuid(),
                 'investment_model' => $model,
                 'user_id'          => $user->id,
@@ -105,8 +129,14 @@ class CreateInvestmentOrderAction
                 'unit_price'       => $unitPrice,
                 'total_amount'     => $totalAmount,
                 'status'           => InvestmentStatus::PENDING_PAYMENT,
-                'reserved_until'   => now()->addMinutes(30),
+                'reserved_until'   => $isInstalmentPlan ? null : now()->addMinutes(30),
             ]);
+
+            if ($isInstalmentPlan) {
+                $this->instalmentScheduleService->generateSchedule($investment, $instalmentCount);
+            }
+
+            return $investment;
         });
     }
 }

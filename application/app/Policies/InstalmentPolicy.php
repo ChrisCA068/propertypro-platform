@@ -2,8 +2,8 @@
 
 namespace App\Policies;
 
-use App\Models\User;
 use App\Domains\Investment\Models\Instalment;
+use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class InstalmentPolicy
@@ -15,16 +15,16 @@ class InstalmentPolicy
      */
     public function view(User $user, Instalment $instalment): bool
     {
-        // Investor may view their own instalments; admins can view all.
-        return $user->hasRole('admin') || $instalment->investment->user_id === $user->id;
+        return $user->hasAnyRole(['super_admin', 'admin'])
+            || (int) $instalment->investment?->user_id === (int) $user->id;
     }
 
     /**
-     * Determine if the user can pay the instalment.
+     * Determine if the user can initiate payment for the instalment.
      */
     public function pay(User $user, Instalment $instalment): bool
     {
-        // Same rule as view – only the owner (or admin) may attempt payment.
-        return $this->view($user, $instalment) && $instalment->status !== 'paid';
+        return (int) $instalment->investment?->user_id === (int) $user->id
+            && $instalment->isPayable();
     }
 }

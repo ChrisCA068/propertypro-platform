@@ -22,6 +22,7 @@ use App\Http\Controllers\Agent\AgentOnboardingController;
 use App\Http\Controllers\Auth\RoleSwitchController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Geography\GeographyLookupController;
+use App\Http\Controllers\Investor\InstalmentController;
 use App\Http\Controllers\Investor\InvestmentController;
 use App\Http\Controllers\Investor\InvestorDividendController;
 use App\Http\Controllers\Investor\InvestorPortfolioController;
@@ -126,9 +127,12 @@ Route::middleware(['auth', 'account.active', 'verified'])->prefix('investor')->g
 // Investor Portfolio & Financial Investments (Guarded by Financial Access Gate)
 Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->prefix('investor')->group(function () {
     // Instalment management routes
-    Route::get('/instalments', [\App\Http\Controllers\Investor\InstalmentController::class, 'index'])->name('investor.instalments');
-    Route::get('/instalments/{instalment}', [\App\Http\Controllers\Investor\InstalmentController::class, 'show'])->name('investor.instalments.show');
-    Route::post('/instalments/{instalment}/pay', [\App\Http\Controllers\Investor\InstalmentController::class, 'pay'])->name('investor.instalments.pay');
+    Route::get('/instalments', [InstalmentController::class, 'index'])->name('investor.instalments');
+    Route::get('/instalments/{instalment}', [InstalmentController::class, 'show'])->name('investor.instalments.show');
+    Route::post('/instalments/{instalment}/pay', [InstalmentController::class, 'pay'])->name('investor.instalments.pay');
+    Route::post('/instalments/{instalment}/paystack', [InstalmentController::class, 'initializePaystack'])->name('investor.instalments.paystack.init');
+    Route::get('/instalments/{instalment}/paystack/callback', [InstalmentController::class, 'paystackCallback'])->name('investor.instalments.paystack.callback');
+    Route::post('/instalments/{instalment}/offline', [InstalmentController::class, 'storeOffline'])->name('investor.instalments.offline.store');
     // Existing investor routes follow
     Route::get('/portfolio', [InvestorPortfolioController::class, 'index'])->name('investor.portfolio');
     Route::get('/ownership-register', [LegalOwnershipController::class, 'index'])->name('investor.ownership.index');

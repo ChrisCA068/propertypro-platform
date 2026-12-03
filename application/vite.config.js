@@ -7,12 +7,6 @@ export default defineConfig({
         host: 'localhost',
         cors: true,
     },
-    build: {
-        rollupOptions: {
-            // Treat Inertia client as external so it isn’t bundled by Rolldown/Vite
-            external: ['@inertiajs/inertia', '@inertiajs/inertia-vue3'],
-        },
-    },
     plugins: [
         laravel({
             input: 'resources/js/app.js',

@@ -3,7 +3,9 @@
 namespace App\Domains\Payment\Services;
 
 use App\Domains\Investment\Actions\CompleteInvestmentPaymentAction;
+use App\Domains\Investment\Actions\SettleInstalmentPaymentAction;
 use App\Domains\Investment\Enums\InvestmentStatus;
+use App\Domains\Investment\Models\Instalment;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
@@ -20,11 +22,14 @@ use Illuminate\Support\Str;
 class PaystackGatewayService
 {
     public function __construct(
-        protected CompleteInvestmentPaymentAction $completeAction
-    ) {}
+        protected CompleteInvestmentPaymentAction $completeAction,
+        protected ?SettleInstalmentPaymentAction $settleInstalmentAction = null
+    ) {
+        $this->settleInstalmentAction ??= app(SettleInstalmentPaymentAction::class);
+    }
 
     /**
-     * Initializes a Paystack transaction.
+     * Initializes a Paystack transaction for a full investment order.
      */
     public function initializePayment(Investment $investment, User $user, string $callbackUrl): Payment
     {
@@ -48,51 +53,127 @@ class PaystackGatewayService
             }
 
             $reference = 'PPRO-' . $lockedInvestment->id . '-' . strtoupper(Str::random(10));
-            $idempotencyKey = hash('sha256', "paystack-init-{$lockedInvestment->id}-{$user->id}-{$reference}");
 
-            $payment = Payment::create([
-                'uuid'               => (string) Str::uuid(),
-                'investment_id'      => $lockedInvestment->id,
-                'user_id'            => $user->id,
-                'method'             => PaymentMethod::PAYSTACK,
-                'currency'           => 'NGN',
-                'amount'             => $lockedInvestment->total_amount,
-                'status'             => PaymentStatus::INITIATED,
-                'idempotency_key'    => $idempotencyKey,
-                'paystack_reference' => $reference,
-            ]);
+            return $this->createPaystackPayment(
+                investment: $lockedInvestment,
+                user: $user,
+                amount: (float) $lockedInvestment->total_amount,
+                reference: $reference,
+                callbackUrl: $callbackUrl
+            );
+        });
+    }
 
-            $secretKey = config('services.paystack.secret_key');
+    /**
+     * Initializes a Paystack transaction for an individual investment instalment.
+     */
+    public function initializeInstalmentPayment(Instalment $instalment, User $user, string $callbackUrl): Payment
+    {
+        return DB::transaction(function () use ($instalment, $user, $callbackUrl) {
+            $lockedInstalment = Instalment::with('investment.property')->lockForUpdate()->findOrFail($instalment->id);
+            $investment = $lockedInstalment->investment;
 
-            if ($secretKey && ! app()->environment('testing')) {
-                $amountInSubunits = (int) round($lockedInvestment->total_amount * 100);
-                $baseUrl = rtrim((string) config('services.paystack.payment_url', 'https://api.paystack.co'), '/');
-
-                $response = Http::withToken($secretKey)
-                    ->timeout(15)
-                    ->post("{$baseUrl}/transaction/initialize", [
-                        'email'        => $user->email,
-                        'amount'       => $amountInSubunits,
-                        'currency'     => 'NGN',
-                        'reference'    => $reference,
-                        'callback_url' => $callbackUrl,
-                        'metadata'     => [
-                            'investment_id' => $lockedInvestment->id,
-                            'user_id'       => $user->id,
-                        ],
-                    ]);
-
-                if ($response->successful()) {
-                    $data = $response->json('data');
-                    $payment->update([
-                        'paystack_access_code'      => $data['access_code'] ?? null,
-                        'paystack_response_payload' => $data,
-                    ]);
-                }
+            if (! $investment || (int) $investment->user_id !== (int) $user->id) {
+                throw new InvalidPaymentStateException('You are not authorized to pay this instalment.');
             }
 
-            return $payment;
+            if ($investment->property && $investment->property->legal_clearance_status !== LegalClearanceStatus::CLEARED_FOR_FRACTIONAL_SALE) {
+                throw new PropertyLegalClearanceException("Property [{$investment->property->title}] has not received legal clearance for fractional sale.");
+            }
+
+            if (strtoupper((string) ($lockedInstalment->currency ?: $investment->currency)) !== 'NGN') {
+                throw new InvalidPaymentStateException('Only NGN instalment payments are supported.');
+            }
+
+            if (! $lockedInstalment->isPayable()) {
+                throw new InvalidPaymentStateException('This instalment is already settled or not eligible for payment.');
+            }
+
+            $hasBlockingPayment = Payment::where('instalment_id', $lockedInstalment->id)
+                ->whereIn('status', [PaymentStatus::PENDING_VERIFICATION, PaymentStatus::VERIFIED])
+                ->exists();
+
+            if ($hasBlockingPayment) {
+                throw new InvalidPaymentStateException('An active or verified payment already exists for this instalment.');
+            }
+
+            $remainingAmount = $lockedInstalment->remainingBalance();
+            $reference = 'PPRO-INST-' . $lockedInstalment->id . '-' . strtoupper(Str::random(10));
+
+            return $this->createPaystackPayment(
+                investment: $investment,
+                user: $user,
+                amount: $remainingAmount,
+                reference: $reference,
+                callbackUrl: $callbackUrl,
+                instalment: $lockedInstalment
+            );
         });
+    }
+
+    /**
+     * Persists a Paystack payment record and initializes the upstream transaction when configured.
+     */
+    protected function createPaystackPayment(
+        Investment $investment,
+        User $user,
+        float $amount,
+        string $reference,
+        string $callbackUrl,
+        ?Instalment $instalment = null
+    ): Payment {
+        $idempotencyScope = $instalment
+            ? "paystack-inst-{$instalment->id}-{$user->id}-{$reference}"
+            : "paystack-init-{$investment->id}-{$user->id}-{$reference}";
+
+        $payment = Payment::create([
+            'uuid'               => (string) Str::uuid(),
+            'investment_id'      => $investment->id,
+            'instalment_id'      => $instalment?->id,
+            'user_id'            => $user->id,
+            'method'             => PaymentMethod::PAYSTACK,
+            'currency'           => 'NGN',
+            'amount'             => $amount,
+            'status'             => PaymentStatus::INITIATED,
+            'idempotency_key'    => hash('sha256', $idempotencyScope),
+            'paystack_reference' => $reference,
+        ]);
+
+        $secretKey = config('services.paystack.secret_key');
+
+        if ($secretKey && ! app()->environment('testing')) {
+            $amountInSubunits = (int) round($amount * 100);
+            $baseUrl = rtrim((string) config('services.paystack.payment_url', 'https://api.paystack.co'), '/');
+
+            $metadata = [
+                'investment_id' => $investment->id,
+                'user_id'       => $user->id,
+            ];
+            if ($instalment !== null) {
+                $metadata['instalment_id'] = $instalment->id;
+            }
+
+            $response = Http::withToken($secretKey)
+                ->timeout(15)
+                ->post("{$baseUrl}/transaction/initialize", [
+                    'email'        => $user->email,
+                    'amount'       => $amountInSubunits,
+                    'currency'     => 'NGN',
+                    'reference'    => $reference,
+                    'callback_url' => $callbackUrl,
+                    'metadata'     => $metadata,
+                ]);
+
+            if ($response->successful()) {
+                $data = $response->json('data');
+                $payment->update([
+                    'paystack_access_code'      => $data['access_code'] ?? null,
+                    'paystack_response_payload' => $data,
+                ]);
+            }
+        }
+
+        return $payment;
     }
 
     /**
@@ -142,15 +223,34 @@ class PaystackGatewayService
 
     /**
      * Verifies a Paystack transaction reference server-to-server from browser callback
-     * and settles the payment idempotently.
+     * and settles the investment payment idempotently.
      */
     public function verifyAndSettleFromCallback(string $reference, Investment $investment, User $user): Payment
     {
         $payment = Payment::where('paystack_reference', $reference)
             ->where('investment_id', $investment->id)
+            ->whereNull('instalment_id')
             ->where('user_id', $user->id)
             ->firstOrFail();
 
+        return $this->verifyAndSettlePayment($payment, $reference);
+    }
+
+    /**
+     * Verifies a Paystack transaction reference server-to-server for an instalment callback.
+     */
+    public function verifyAndSettleInstalmentFromCallback(string $reference, Instalment $instalment, User $user): Payment
+    {
+        $payment = Payment::where('paystack_reference', $reference)
+            ->where('instalment_id', $instalment->id)
+            ->where('user_id', $user->id)
+            ->firstOrFail();
+
+        return $this->verifyAndSettlePayment($payment, $reference);
+    }
+
+    protected function verifyAndSettlePayment(Payment $payment, string $reference): Payment
+    {
         if ($payment->status === PaymentStatus::VERIFIED) {
             return $payment;
         }
@@ -271,8 +371,12 @@ class PaystackGatewayService
                     'paystack_verified_at'      => now(),
                 ]);
 
-                // 8. Allot investment, allocate legal ownership interest, and record double-entry postings
-                $this->completeAction->execute($payment);
+                // 8. Settle instalment or allot full investment & record double-entry postings
+                if ($payment->instalment_id !== null) {
+                    $this->settleInstalmentAction->execute($payment);
+                } else {
+                    $this->completeAction->execute($payment);
+                }
 
                 return $payment;
             });

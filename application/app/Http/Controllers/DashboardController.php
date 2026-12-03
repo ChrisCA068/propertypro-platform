@@ -15,6 +15,7 @@ use App\Domains\Payment\Models\Payment;
 use App\Domains\Withdrawal\Enums\WithdrawalStatus;
 use App\Domains\Withdrawal\Models\WithdrawalRequest;
 use App\Domains\Investment\Enums\InvestmentStatus;
+use App\Domains\Investment\Models\Instalment;
 use App\Domains\Investment\Models\Investment;
 use App\Domains\KYC\Enums\KycStatus;
 use App\Domains\KYC\Models\KycProfile;
@@ -186,6 +187,7 @@ class DashboardController extends Controller
             'pending_kyc_reviews'     => KycProfile::where('kyc_status', KycStatus::PENDING_REVIEW)->count(),
             'staged_distributions'    => PropertyRentalDistribution::where('status', 'calculated')->count(),
             'pending_inspections'     => PropertyInspection::where('status', InspectionStatus::PENDING)->count(),
+            'overdue_instalments'     => Instalment::overdue()->count(),
         ];
 
         $recentProperties = Property::with(['media' => fn ($q) => $q->where('is_featured', true)])

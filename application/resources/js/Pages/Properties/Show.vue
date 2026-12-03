@@ -130,6 +130,8 @@ const totalCommitment = computed(() => {
 const investForm = useForm({
     units_count: 1,
     investment_model: props.property.investment_model,
+    payment_plan: 'outright',
+    instalment_count: 3,
 });
 
 const submitInvestment = () => {
@@ -561,8 +563,50 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                                     {{ formatCurrency(totalCommitment) }}
                                 </div>
                                 <span class="text-[10px] text-blue-600 block">
-                                    Allocation is secured upon payment confirmation & title execution.
+                                    Allocation is secured upon payment confirmation &amp; title execution.
                                 </span>
+                            </div>
+
+                            <!-- Optional Instalment Plan Selection -->
+                            <div v-if="property.supports_instalments" class="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                                <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">Payment Structure</label>
+                                <div class="grid grid-cols-2 gap-2 text-xs">
+                                    <button
+                                        type="button"
+                                        @click="investForm.payment_plan = 'outright'"
+                                        :class="[
+                                            investForm.payment_plan === 'outright'
+                                                ? 'bg-blue-600 text-white border-blue-600'
+                                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100',
+                                            'py-2 px-3 rounded-xl border font-bold transition'
+                                        ]"
+                                    >
+                                        Outright
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="investForm.payment_plan = 'instalments'"
+                                        :class="[
+                                            investForm.payment_plan === 'instalments'
+                                                ? 'bg-blue-600 text-white border-blue-600'
+                                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100',
+                                            'py-2 px-3 rounded-xl border font-bold transition'
+                                        ]"
+                                    >
+                                        Instalments
+                                    </button>
+                                </div>
+                                <div v-if="investForm.payment_plan === 'instalments'" class="space-y-1.5">
+                                    <label class="block text-[11px] font-semibold text-slate-600">Monthly Schedule Duration</label>
+                                    <select
+                                        v-model.number="investForm.instalment_count"
+                                        class="w-full rounded-xl border-slate-200 text-xs font-semibold focus:border-blue-500 focus:ring-blue-500"
+                                    >
+                                        <option :value="3">3 Monthly Instalments (~{{ formatCurrency(totalCommitment / 3) }}/mo)</option>
+                                        <option :value="6">6 Monthly Instalments (~{{ formatCurrency(totalCommitment / 6) }}/mo)</option>
+                                        <option :value="12">12 Monthly Instalments (~{{ formatCurrency(totalCommitment / 12) }}/mo)</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <!-- Action Button -->

@@ -290,6 +290,27 @@ const formatDate = (dateStr) => {
                                 {{ actionQueue.pending_agent_reviews }}
                             </span>
                         </Link>
+
+                        <!-- 7. Overdue Instalments Monitor -->
+                        <Link
+                            :href="route('admin.payments.index', { tab: 'instalments', instalment_status: 'overdue' })"
+                            class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-blue-500 hover:shadow-md transition-all flex items-center justify-between group"
+                        >
+                            <div class="flex items-center gap-4">
+                                <div class="h-11 w-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:bg-rose-600 group-hover:text-white transition-colors">
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs font-bold text-slate-900 group-hover:text-blue-600 transition-colors">Overdue Instalments</h4>
+                                    <p class="text-[11px] text-slate-500">Schedule balances &amp; arrears</p>
+                                </div>
+                            </div>
+                            <span :class="actionQueue.overdue_instalments > 0 ? 'bg-rose-100 text-rose-800 font-bold' : 'bg-slate-100 text-slate-500'" class="px-2.5 py-1 rounded-full text-xs font-mono">
+                                {{ actionQueue.overdue_instalments }}
+                            </span>
+                        </Link>
                     </div>
                 </div>
 

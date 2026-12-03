@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domains\Investment\Enums\InstalmentStatus;
+use App\Domains\Investment\Models\Instalment;
+use App\Domains\Investment\Services\InstalmentScheduleService;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
 use App\Domains\Payment\Actions\ReviewOfflinePaymentAction;
 use App\Domains\Payment\Enums\PaymentMethod;
@@ -19,15 +22,18 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class AdminPaymentController extends Controller
 {
     public function __construct(
-        protected ReviewOfflinePaymentAction $reviewAction
-    ) {}
+        protected ReviewOfflinePaymentAction $reviewAction,
+        protected ?InstalmentScheduleService $scheduleService = null
+    ) {
+        $this->scheduleService ??= new InstalmentScheduleService();
+    }
 
     /**
-     * Display offline bank transfers pending administrative review.
+     * Display offline bank transfers and instalment payment monitoring for administrative review.
      */
     public function index(Request $request): Response
     {
-        $payments = Payment::with(['user', 'investment.property'])
+        $payments = Payment::with(['user', 'investment.property', 'instalment'])
             ->where('method', PaymentMethod::OFFLINE_BANK_TRANSFER)
             ->latest()
             ->paginate(15)
@@ -38,8 +44,41 @@ class AdminPaymentController extends Controller
                 return $item;
             });
 
+        $instalmentStatus = (string) $request->query('instalment_status', 'all');
+        if (! in_array($instalmentStatus, ['all', 'pending', 'overdue', 'paid'], true)) {
+            $instalmentStatus = 'all';
+        }
+
+        $allInstalments = Instalment::with(['investment.user', 'investment.property', 'latestPayment'])
+            ->notCancelled()
+            ->orderBy('due_date')
+            ->orderBy('instalment_number')
+            ->get();
+
+        $instalmentSummary = $this->scheduleService->summarize($allInstalments);
+
+        $instalmentsQuery = Instalment::with(['investment.user', 'investment.property', 'latestPayment'])
+            ->notCancelled()
+            ->orderBy('due_date')
+            ->orderBy('instalment_number');
+
+        match ($instalmentStatus) {
+            'overdue' => $instalmentsQuery->overdue(),
+            'pending' => $instalmentsQuery->pending(),
+            'paid'    => $instalmentsQuery->where('status', InstalmentStatus::PAID->value),
+            default   => null,
+        };
+
+        $instalments = $instalmentsQuery->paginate(15, ['*'], 'instalments_page')->withQueryString();
+
         return Inertia::render('Admin/Payments/Index', [
-            'payments' => $payments,
+            'payments'          => $payments,
+            'instalments'       => $instalments,
+            'instalmentSummary' => $instalmentSummary,
+            'filters'           => [
+                'tab'               => (string) $request->query('tab', 'offline'),
+                'instalment_status' => $instalmentStatus,
+            ],
         ]);
     }
 

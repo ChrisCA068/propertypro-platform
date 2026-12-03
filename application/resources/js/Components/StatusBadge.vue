@@ -42,6 +42,7 @@ const styleConfig = computed(() => {
         'distributed',
         'completed',
         'approved',
+        'paid',
         'credited',
         'credited_to_ledger',
         'compliance_approved',
@@ -96,6 +97,7 @@ const styleConfig = computed(() => {
     if ([
         'sold',
         'rejected',
+        'overdue',
         'restricted_legal_hold',
         'terminated',
         'failed',

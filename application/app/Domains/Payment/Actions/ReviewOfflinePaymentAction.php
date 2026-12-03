@@ -4,6 +4,7 @@ namespace App\Domains\Payment\Actions;
 
 use App\Domains\Audit\Models\AuditLog;
 use App\Domains\Investment\Actions\CompleteInvestmentPaymentAction;
+use App\Domains\Investment\Actions\SettleInstalmentPaymentAction;
 use App\Domains\Investment\Enums\InvestmentStatus;
 use App\Domains\LegalOwnership\Enums\LegalClearanceStatus;
 use App\Domains\LegalOwnership\Exceptions\PropertyLegalClearanceException;
@@ -16,8 +17,11 @@ use Illuminate\Support\Facades\DB;
 class ReviewOfflinePaymentAction
 {
     public function __construct(
-        protected CompleteInvestmentPaymentAction $completeAction
-    ) {}
+        protected CompleteInvestmentPaymentAction $completeAction,
+        protected ?SettleInstalmentPaymentAction $settleInstalmentAction = null
+    ) {
+        $this->settleInstalmentAction ??= app(SettleInstalmentPaymentAction::class);
+    }
 
     /**
      * Reviews, approves, or rejects an offline bank transfer proof of payment.
@@ -53,8 +57,12 @@ class ReviewOfflinePaymentAction
                     'reviewer_notes' => $reviewerNotes,
                 ]);
 
-                // Allot investment and record double-entry postings
-                $this->completeAction->execute($lockedPayment);
+                // Settle instalment or allot full investment and record double-entry postings
+                if ($lockedPayment->instalment_id !== null) {
+                    $this->settleInstalmentAction->execute($lockedPayment);
+                } else {
+                    $this->completeAction->execute($lockedPayment);
+                }
             } else {
                 $lockedPayment->update([
                     'status'         => PaymentStatus::REJECTED,
@@ -63,13 +71,15 @@ class ReviewOfflinePaymentAction
                     'reviewer_notes' => $reviewerNotes,
                 ]);
 
-                // Cancel investment and release reserved units back to property
-                $investment = $lockedPayment->investment;
-                $investment->update(['status' => InvestmentStatus::CANCELLED]);
+                // Cancel lump-sum investment and restore units; for instalment payments, keep schedule open for retry
+                if ($lockedPayment->instalment_id === null) {
+                    $investment = $lockedPayment->investment;
+                    $investment->update(['status' => InvestmentStatus::CANCELLED]);
 
-                $property = Property::lockForUpdate()->find($investment->property_id);
-                if ($property && $property->available_units !== null) {
-                    $property->increment('available_units', $investment->units_count);
+                    $property = Property::lockForUpdate()->find($investment->property_id);
+                    if ($property && $property->available_units !== null) {
+                        $property->increment('available_units', $investment->units_count);
+                    }
                 }
             }
 
