@@ -918,9 +918,9 @@ const roleBadge = computed(() => {
 
                         <!-- Settings (Super Admin only) -->
                         <Link
-                            :href="route('settings.index')"
+                            :href="route('admin.configurations.index')"
                             :class="[
-                                route().current('settings.index')
+                                route().current('admin.configurations.index')
                                     ? 'bg-blue-600 text-white font-semibold shadow-sm'
                                     : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
                                 'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
