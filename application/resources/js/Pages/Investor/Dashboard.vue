@@ -407,7 +407,7 @@ const primaryWallet = computed(() => {
                     <div class="flex items-center justify-between">
                         <div>
                             <h3 class="text-base font-bold text-slate-900">Featured Investment Opportunities</h3>
-                            <p class="text-xs text-slate-500">Pre-cleared fractional assets available for syndication</p>
+                            <p class="text-xs text-slate-500">Pre-cleared fractional assets available for investment</p>
                         </div>
                         <Link :href="route('properties.index')" class="text-xs font-bold text-blue-600 hover:text-blue-500">
                             Browse All &rarr;

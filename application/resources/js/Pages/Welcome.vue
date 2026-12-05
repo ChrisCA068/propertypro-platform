@@ -129,7 +129,7 @@ const faqs = [
                 <div class="max-w-3xl space-y-5">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs font-bold uppercase tracking-wider">
                         <Sparkles class="h-3.5 w-3.5 text-blue-400" />
-                        Verified Nigerian Real Estate &amp; Syndication
+                        Verified Nigerian Real Estate &amp; Investment
                     </div>
 
                     <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
@@ -477,7 +477,7 @@ const faqs = [
                 <div class="md:col-span-2 space-y-2">
                     <span class="text-xs font-bold uppercase tracking-widest text-blue-600">Contact &amp; Advisory Desk</span>
                     <h3 class="text-2xl font-extrabold text-slate-900">Speak With Our Real Estate Investment Team</h3>
-                    <p class="text-xs sm:text-sm text-slate-600">Need help reviewing survey references, booking physical estate inspections, or registering corporate syndicates?</p>
+                    <p class="text-xs sm:text-sm text-slate-600">Need help reviewing survey references, booking physical estate inspections, or registering corporate investments?</p>
                 </div>
                 <div class="space-y-3 text-xs font-semibold text-slate-700">
                     <div class="flex items-center gap-2.5">

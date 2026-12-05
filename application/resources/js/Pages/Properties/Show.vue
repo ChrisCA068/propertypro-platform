@@ -158,7 +158,7 @@ const enquiryForm = useForm({
     last_name: '',
     email: '',
     phone: '',
-    message: 'I am interested in this investment opportunity. Please provide additional syndication details.',
+    message: 'I am interested in this investment opportunity. Please provide additional investment details.',
     referral_code: props.referralCode || '',
 });
 
@@ -314,7 +314,7 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                             <!-- Model Pill Overlay -->
                             <div class="absolute top-4 left-4">
                                 <span class="px-3 py-1 rounded-full text-[10px] font-bold bg-slate-900/90 text-white backdrop-blur-md shadow-md uppercase tracking-wider">
-                                    {{ property.investment_model === 'fractional' ? 'Fractional Units' : 'Whole Syndication' }}
+                                    {{ property.investment_model === 'fractional' ? 'Fractional Units' : 'Whole Property Purchase' }}
                                 </span>
                             </div>
                         </div>
@@ -459,7 +459,7 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                     </FinCard>
 
                     <!-- Enquiry Form -->
-                    <FinCard title="Inquire About This Syndication" subtitle="Have questions regarding title deeds, legal holding structure, or payout schedules?">
+                    <FinCard title="Inquire About This Investment" subtitle="Have questions regarding title deeds, legal holding structure, or payout schedules?">
                         <form @submit.prevent="submitEnquiry" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                             <div>
                                 <label class="block font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">First Name *</label>
@@ -505,7 +505,7 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                     <!-- Investment Allocation Widget -->
                     <div class="bg-white p-6 sm:p-7 rounded-3xl shadow-sm border border-slate-200/80 sticky top-24 space-y-6">
                         <div>
-                            <span class="text-[10px] font-bold uppercase tracking-widest text-blue-600 block mb-1">Capital Syndication</span>
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-blue-600 block mb-1">Capital Investment</span>
                             <h3 class="text-xl font-extrabold text-slate-900 tracking-tight">Invest in Asset</h3>
                         </div>
 
@@ -513,7 +513,7 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
                         <div v-if="isClearedForSale" class="space-y-5">
                             <div class="space-y-3 text-xs divide-y divide-slate-100">
                                 <div class="flex justify-between py-1.5">
-                                    <span class="text-slate-500">Syndication Model</span>
+                                    <span class="text-slate-500">Investment Model</span>
                                     <span class="font-bold text-slate-900 capitalize">{{ property.investment_model }}</span>
                                 </div>
                                 <div class="flex justify-between py-1.5">
@@ -779,7 +779,7 @@ const formatCurrency = (val, curr = props.property.currency || 'NGN') => {
         <footer class="bg-slate-950 text-slate-400 py-12 border-t border-slate-800 text-xs mt-16">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <p>&copy; {{ new Date().getFullYear() }} PropertyPro Technology Limited. All rights reserved.</p>
-                <p class="text-slate-500">Secured Real Estate Syndication Infrastructure</p>
+                <p class="text-slate-500">Secured Real Estate Investment Infrastructure</p>
             </div>
         </footer>
     </div>

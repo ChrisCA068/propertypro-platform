@@ -36,7 +36,7 @@ const formatDate = (dateStr) => {
                             Operations Desk
                         </span>
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">Platform liquidity, asset syndication pipelines, legal clearances, and double-entry settlements.</p>
+                    <p class="text-xs text-slate-500 mt-1">Platform liquidity, asset investment pipelines, legal clearances, and double-entry settlements.</p>
                 </div>
 
                 <div class="flex items-center gap-3">
@@ -126,7 +126,7 @@ const formatDate = (dateStr) => {
                             </span>
                         </div>
                         <div class="mt-3 flex items-center justify-between text-xs text-slate-500 pt-3 border-t border-slate-100">
-                            <span>Syndication Ready</span>
+                            <span>Investment Ready</span>
                             <Link :href="route('admin.properties.index')" class="text-blue-600 font-bold hover:text-blue-500">
                                 Catalog &rarr;
                             </Link>

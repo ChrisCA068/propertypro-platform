@@ -136,7 +136,7 @@ const leadColumns = [
                         <h1 class="text-2xl font-black text-slate-900 tracking-tight">Affiliate Earnings & Genealogy</h1>
                     </div>
                     <p class="text-xs text-slate-500 mt-1.5">
-                        Multi-generation syndicate compensation ledger, downline tree hierarchy, and administrative lead tracking.
+                        Multi-generation affiliate compensation ledger, downline tree hierarchy, and administrative lead tracking.
                     </p>
                 </div>
 
@@ -342,7 +342,7 @@ const leadColumns = [
                                     class="hover:bg-slate-50/70 transition-colors"
                                 >
                                     <td class="px-6 py-4">
-                                        <div class="font-bold text-slate-900">{{ comm.investment?.property?.title || 'Property Syndication' }}</div>
+                                        <div class="font-bold text-slate-900">{{ comm.investment?.property?.title || 'Property Investment' }}</div>
                                         <div class="text-[10px] font-mono text-slate-400">Ref: {{ comm.uuid ? comm.uuid.substring(0, 8) + '...' : 'COMM-' + comm.id }}</div>
                                     </td>
                                     <td class="px-6 py-4">

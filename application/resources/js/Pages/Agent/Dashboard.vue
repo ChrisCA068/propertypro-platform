@@ -216,7 +216,7 @@ const leadColumns = [
                                     Share your link with prospective property investors. Earn dynamic multi-tier commissions:
                                     <span class="font-bold text-blue-400">{{ gen1RateText }}</span> on Generation 1 direct buyers,
                                     <span class="font-bold text-blue-400">{{ gen2RateText }}</span> on Generation 2 sub-affiliates, and
-                                    <span class="font-bold text-blue-400">{{ gen3RateText }}</span> on Generation 3 extended network syndications.
+                                    <span class="font-bold text-blue-400">{{ gen3RateText }}</span> on Generation 3 extended network investments.
                                     <template v-if="holdingDays">
                                         Commissions mature after a {{ holdingDays }}-day compliance holding period.
                                     </template>
@@ -225,7 +225,7 @@ const leadColumns = [
                                     </template>
                                 </template>
                                 <template v-else>
-                                    Share your link with prospective property investors to earn dynamic multi-tier commissions across 3 generations of investor syndication.
+                                    Share your link with prospective property investors to earn dynamic multi-tier commissions across 3 generations of property investment.
                                 </template>
                             </p>
                         </div>
@@ -424,7 +424,7 @@ const leadColumns = [
                     <div class="flex items-center justify-between">
                         <div>
                             <h2 class="text-base font-bold text-slate-900 tracking-tight">Recent Commission Pipeline Activity</h2>
-                            <p class="text-xs text-slate-500">Real-time commission allocations earned through downline property syndication purchases.</p>
+                            <p class="text-xs text-slate-500">Real-time commission allocations earned through downline property investment purchases.</p>
                         </div>
                         <Link :href="route('agent.earnings')" class="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1">
                             <span>View All Historical Records</span>
@@ -445,7 +445,7 @@ const leadColumns = [
                             class="hover:bg-slate-50/70 transition-colors"
                         >
                             <td class="px-6 py-4">
-                                <div class="font-bold text-slate-900">{{ comm.investment?.property?.title || 'Property Syndication' }}</div>
+                                <div class="font-bold text-slate-900">{{ comm.investment?.property?.title || 'Property Investment' }}</div>
                                 <div class="text-[10px] font-mono text-slate-400">Ref: {{ comm.uuid ? comm.uuid.substring(0, 8) + '...' : 'COMM-' + comm.id }}</div>
                             </td>
                             <td class="px-6 py-4">

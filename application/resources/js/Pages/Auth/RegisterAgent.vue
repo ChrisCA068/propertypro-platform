@@ -40,7 +40,7 @@ const submit = () => {
     <GuestLayout
         title="Agent Accreditation — PropertyPro"
         heading="Partner Affiliate Application"
-        subheading="Join our syndicated partner network and earn multi-tier referral commissions."
+        subheading="Join our accredited partner network and earn multi-tier referral commissions."
     >
         <Head title="Agent Registration — PropertyPro" />
 

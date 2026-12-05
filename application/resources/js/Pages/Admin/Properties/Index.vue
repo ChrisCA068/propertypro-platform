@@ -48,7 +48,7 @@ const formatPrice = (val, curr = 'NGN') => {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h2 class="font-bold text-xl text-gray-900 leading-tight">Property Asset Portfolio</h2>
-                    <p class="text-xs text-gray-500 mt-1">Create, catalog, and configure real estate properties, media vaults, and unit syndications</p>
+                    <p class="text-xs text-gray-500 mt-1">Create, catalog, and configure real estate properties, media vaults, and unit investments</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <Link

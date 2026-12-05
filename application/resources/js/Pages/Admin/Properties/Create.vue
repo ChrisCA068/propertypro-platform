@@ -155,7 +155,7 @@ const submit = () => {
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="font-bold text-xl text-gray-900 leading-tight">Create Property Asset</h2>
-                    <p class="text-xs text-gray-500 mt-1">Configure asset details, financial syndication model, and legal structure</p>
+                    <p class="text-xs text-gray-500 mt-1">Configure asset details, financial investment model, and legal structure</p>
                 </div>
                 <Link
                     :href="route('admin.properties.index')"
@@ -262,7 +262,7 @@ const submit = () => {
 
                     <!-- Financial & Syndication Parameters -->
                     <div class="border-t border-gray-100 pt-8">
-                        <h3 class="text-base font-bold text-gray-900 mb-1">Financial & Syndication Parameters</h3>
+                        <h3 class="text-base font-bold text-gray-900 mb-1">Financial &amp; Investment Parameters</h3>
                         <p class="text-xs text-gray-500 mb-6">Total NGN valuation, unit pricing, and investment limits</p>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">

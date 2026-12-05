@@ -177,7 +177,7 @@ const timelineSteps = computed(() => {
                         <h1 class="text-2xl font-black text-slate-900 tracking-tight">Agent Accreditation Desk</h1>
                     </div>
                     <p class="text-xs text-slate-500 mt-1.5">
-                        Statutory compliance, professional real estate licensing, and affiliate syndication clearance.
+                        Statutory compliance, professional real estate licensing, and affiliate investment clearance.
                     </p>
                 </div>
 
@@ -477,7 +477,7 @@ const timelineSteps = computed(() => {
                             </div>
                             <h3 class="text-xl sm:text-2xl font-black tracking-tight text-white">Accreditation Approved</h3>
                             <p class="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
-                                Your agency account is fully accredited. You may syndicate luxury fractional real estate, distribute customized referral links, and earn 3-generation affiliate commissions.
+                                Your agency account is fully accredited. You may market luxury fractional real estate, distribute customized referral links, and earn 3-generation affiliate commissions.
                             </p>
                         </div>
 
