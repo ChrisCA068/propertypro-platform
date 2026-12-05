@@ -10,10 +10,12 @@ use App\Domains\Financial\Models\LedgerAccount;
 use App\Domains\Property\Models\PropertyEnquiry;
 use App\Domains\Referral\Models\ReferralRelationship;
 use App\Http\Controllers\Controller;
+use App\Support\CsvExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgentEarningsController extends Controller
 {
@@ -126,5 +128,36 @@ class AgentEarningsController extends Controller
             'assignedLeads'    => $assignedLeads,
             'referralCode'     => $user->referral_code,
         ]);
+    }
+
+    /**
+     * Stream a formula-safe CSV statement of the authenticated agent's commissions.
+     */
+    public function exportCsv(Request $request, CsvExportService $csvExport): StreamedResponse
+    {
+        $user = $request->user();
+        $query = Commission::with(['investment.property', 'investor'])
+            ->where('beneficiary_id', $user->id)
+            ->latest('id');
+
+        $filename = 'propertypro-agent-commissions-' . now()->format('Y-m-d') . '.csv';
+
+        return $csvExport->streamQuery(
+            $query,
+            $filename,
+            ['UUID', 'Property', 'Investor', 'Generation', 'Rate (%)', 'Commission Amount', 'Currency', 'Status', 'Credited At', 'Created At'],
+            static fn (Commission $comm): array => [
+                $comm->uuid,
+                $comm->investment?->property?->title ?? '',
+                $comm->investor?->name ?? '',
+                'Gen ' . (string) $comm->generation_depth,
+                number_format((float) $comm->commission_rate_percent, 2, '.', ''),
+                number_format((float) $comm->commission_amount, 2, '.', ''),
+                $comm->currency,
+                $comm->status?->value ?? (string) $comm->status,
+                $comm->credited_at?->toDateTimeString() ?? '',
+                $comm->created_at?->toDateTimeString() ?? '',
+            ]
+        );
     }
 }

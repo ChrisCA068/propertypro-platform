@@ -178,6 +178,7 @@ Route::middleware(['auth', 'account.active', 'role:agent'])->prefix('agent')->gr
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('agent.dashboard');
 
         Route::get('/earnings', [AgentEarningsController::class, 'index'])->name('agent.earnings');
+        Route::get('/earnings/export', [AgentEarningsController::class, 'exportCsv'])->name('agent.earnings.export');
     });
 });
 
