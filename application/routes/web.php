@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\AdminPropertyController;
 use App\Http\Controllers\Admin\AdminPropertyMediaController;
 use App\Http\Controllers\Admin\AdminPropertyPlotController;
 use App\Http\Controllers\Admin\AdminRentalDistributionController;
+use App\Http\Controllers\Admin\AdminReportController;
 use App\Http\Controllers\Admin\AdminWithdrawalController;
 use App\Http\Controllers\Admin\AgentApprovalController;
 use App\Http\Controllers\Agent\AgentEarningsController;
@@ -235,6 +236,11 @@ Route::middleware('permission:review_kyc')->group(function () {
 
         Route::get('/withdrawals', [AdminWithdrawalController::class, 'index'])->name('admin.withdrawals.index');
         Route::patch('/withdrawals/{withdrawalRequest}', [AdminWithdrawalController::class, 'update'])->name('admin.withdrawals.update');
+
+        // Executive Financial Reporting & Platform Analytics
+        Route::get('/reports', [AdminReportController::class, 'index'])->name('admin.reports.index');
+        Route::get('/reports/export', [AdminReportController::class, 'exportCsv'])->name('admin.reports.export');
+        Route::get('/reports/print', [AdminReportController::class, 'printView'])->name('admin.reports.print');
 
         Route::middleware('role:super_admin')->group(function () {
             Route::get('/configurations', [AdminConfigurationController::class, 'index'])->name('admin.configurations.index');
