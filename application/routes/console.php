@@ -12,6 +12,7 @@ Schedule::command('investments:release-expired')->everyFiveMinutes()->withoutOve
 Schedule::command('plots:release-expired')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('commissions:mature-pending')->hourly()->withoutOverlapping();
 Schedule::command('onboarding:prune-expired')->daily()->withoutOverlapping();
+Schedule::command('instalments:send-reminders')->dailyAt('08:00')->withoutOverlapping();
 
 Schedule::call(function (): void {
     $feeds = \App\Domains\Partner\Models\PartnerListingFeed::query()
