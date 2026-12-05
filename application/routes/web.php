@@ -248,6 +248,7 @@ Route::middleware('permission:review_kyc')->group(function () {
         Route::get('/exits', [\App\Http\Controllers\Admin\AdminExitController::class, 'index'])->name('admin.exits.index');
         Route::post('/exits/{investment:uuid}/approve', [\App\Http\Controllers\Admin\AdminExitController::class, 'approve'])->name('admin.exits.approve');
         Route::get('/audit-logs', [\App\Http\Controllers\Admin\AdminAuditController::class, 'index'])->name('admin.audit.index');
+        Route::get('/reconciliation', [\App\Http\Controllers\Admin\AdminReconciliationController::class, 'index'])->name('admin.reconciliation.index');
 
         Route::middleware('role:super_admin')->group(function () {
             Route::get('/configurations', [AdminConfigurationController::class, 'index'])->name('admin.configurations.index');
