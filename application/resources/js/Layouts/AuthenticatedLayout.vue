@@ -648,6 +648,22 @@ const roleBadge = computed(() => {
                         </Link>
 
                         <Link
+                            :href="route('admin.exits.index')"
+                            :class="[
+                                route().current('admin.exits.*')
+                                    ? 'bg-indigo-600 text-white font-semibold shadow-sm'
+                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+                                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors'
+                            ]"
+                            :title="sidebarCollapsed ? 'Exit Approvals' : ''"
+                        >
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span v-if="!sidebarCollapsed" class="truncate">Exit Approvals</span>
+                        </Link>
+
+                        <Link
                             :href="route('admin.agents.index')"
                             :class="[
                                 route().current('admin.agents.*')

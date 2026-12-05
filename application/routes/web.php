@@ -245,6 +245,8 @@ Route::middleware('permission:review_kyc')->group(function () {
         Route::get('/reports', [AdminReportController::class, 'index'])->name('admin.reports.index');
         Route::get('/reports/export', [AdminReportController::class, 'exportCsv'])->name('admin.reports.export');
         Route::get('/reports/print', [AdminReportController::class, 'printView'])->name('admin.reports.print');
+        Route::get('/exits', [\App\Http\Controllers\Admin\AdminExitController::class, 'index'])->name('admin.exits.index');
+        Route::post('/exits/{investment:uuid}/approve', [\App\Http\Controllers\Admin\AdminExitController::class, 'approve'])->name('admin.exits.approve');
 
         Route::middleware('role:super_admin')->group(function () {
             Route::get('/configurations', [AdminConfigurationController::class, 'index'])->name('admin.configurations.index');
