@@ -1,12 +1,12 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import FinCard from '@/Components/FinCard.vue';
 import KpiStat from '@/Components/KpiStat.vue';
 import DataTable from '@/Components/DataTable.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { resolveMediaUrl } from '@/Utils/formatters';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 
 const props = defineProps({
     investments: {
@@ -21,7 +21,45 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    transactions: {
+        type: Object,
+        default: () => ({ data: [], links: [] }),
+    },
+    txFilters: {
+        type: Object,
+        default: () => ({ tx_direction: 'all', tx_search: '' }),
+    },
 });
+
+const txFilterForm = reactive({
+    tx_direction: props.txFilters?.tx_direction || 'all',
+    tx_search: props.txFilters?.tx_search || '',
+});
+
+const applyTxFilters = () => {
+    const query = {};
+    if (txFilterForm.tx_direction && txFilterForm.tx_direction !== 'all') {
+        query.tx_direction = txFilterForm.tx_direction;
+    }
+    if (txFilterForm.tx_search) {
+        query.tx_search = txFilterForm.tx_search;
+    }
+    router.get(route('investor.portfolio'), query, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+};
+
+const txTableColumns = [
+    { label: 'Date', align: 'left' },
+    { label: 'Journal #', align: 'left' },
+    { label: 'Account', align: 'left' },
+    { label: 'Category', align: 'left' },
+    { label: 'Description', align: 'left' },
+    { label: 'Direction', align: 'center' },
+    { label: 'Amount', align: 'right' },
+];
 
 const formatMoney = (val, curr = 'NGN') => {
     return new Intl.NumberFormat('en-NG', {
@@ -354,6 +392,104 @@ const exitTableColumns = [
                         </DataTable>
                     </FinCard>
                 </div>
+
+                <!-- Transaction Explorer (Double-Entry Ledger Postings) -->
+                <FinCard noPadding>
+                    <template #header>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+                            <div>
+                                <h3 class="font-bold text-base text-slate-900">Transaction Explorer</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    Chronological double-entry ledger postings across your wallet and investment capital accounts
+                                </p>
+                            </div>
+                            <form @submit.prevent="applyTxFilters" class="flex flex-wrap items-center gap-2 text-xs">
+                                <input
+                                    v-model="txFilterForm.tx_search"
+                                    type="text"
+                                    placeholder="Search journal # or description..."
+                                    class="rounded-xl border-slate-300 text-xs focus:border-blue-500 focus:ring-blue-500"
+                                />
+                                <select
+                                    v-model="txFilterForm.tx_direction"
+                                    @change="applyTxFilters"
+                                    class="rounded-xl border-slate-300 text-xs focus:border-blue-500 focus:ring-blue-500"
+                                >
+                                    <option value="all">All Entries</option>
+                                    <option value="credit">Credits (+)</option>
+                                    <option value="debit">Debits (-)</option>
+                                </select>
+                                <button
+                                    type="submit"
+                                    class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition"
+                                >
+                                    Filter
+                                </button>
+                                <Link
+                                    :href="route('investor.statements.index')"
+                                    class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold transition"
+                                >
+                                    Full Statement &rarr;
+                                </Link>
+                            </form>
+                        </div>
+                    </template>
+
+                    <DataTable
+                        :columns="txTableColumns"
+                        :itemsCount="transactions?.data?.length || 0"
+                        emptyTitle="No matching transactions"
+                        emptyMessage="Your verified double-entry ledger postings will appear here."
+                    >
+                        <tr
+                            v-for="tx in transactions.data"
+                            :key="tx.id"
+                            class="hover:bg-slate-50/70 transition"
+                        >
+                            <td class="px-6 py-4 whitespace-nowrap text-slate-600">
+                                {{ tx.posted_date }}
+                            </td>
+                            <td class="px-6 py-4 font-mono font-bold text-slate-800 whitespace-nowrap">
+                                {{ tx.entry_number }}
+                            </td>
+                            <td class="px-6 py-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                                {{ tx.account_number }}
+                            </td>
+                            <td class="px-6 py-4 font-semibold text-slate-700 whitespace-nowrap">
+                                {{ tx.category }}
+                            </td>
+                            <td class="px-6 py-4 text-slate-700">
+                                {{ tx.description }}
+                            </td>
+                            <td class="px-6 py-4 text-center">
+                                <StatusBadge :status="tx.direction === 'credit' ? 'credited' : 'rejected'" :label="tx.direction.toUpperCase()" size="sm" />
+                            </td>
+                            <td class="px-6 py-4 text-right font-mono font-extrabold whitespace-nowrap" :class="tx.direction === 'credit' ? 'text-emerald-700' : 'text-rose-700'">
+                                {{ tx.direction === 'credit' ? '+' : '-' }}{{ formatMoney(tx.amount, tx.currency) }}
+                            </td>
+                        </tr>
+
+                        <template v-if="transactions?.links?.length > 3" #footer>
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span class="text-slate-500">
+                                    Page {{ transactions.current_page }} of {{ transactions.last_page }}
+                                </span>
+                                <div class="flex flex-wrap gap-1">
+                                    <Link
+                                        v-for="(link, idx) in transactions.links"
+                                        :key="idx"
+                                        :href="link.url || '#'"
+                                        :class="[
+                                            link.active ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 hover:bg-slate-100',
+                                            !link.url ? 'opacity-40 pointer-events-none' : '',
+                                            'px-2.5 py-1 rounded-lg border border-slate-200 font-semibold transition'
+                                        ]"
+                                    ><span v-html="link.label" /></Link>
+                                </div>
+                            </div>
+                        </template>
+                    </DataTable>
+                </FinCard>
             </div>
         </div>
     </AuthenticatedLayout>
