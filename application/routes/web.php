@@ -150,6 +150,7 @@ Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->p
     Route::get('/statements', [InvestorStatementController::class, 'index'])->name('investor.statements.index');
     Route::get('/statements/export', [InvestorStatementController::class, 'exportCsv'])->name('investor.statements.export');
     Route::get('/statements/print', [InvestorStatementController::class, 'printView'])->name('investor.statements.print');
+    Route::get('/vault', [\App\Http\Controllers\Investor\InvestorVaultController::class, 'index'])->name('investor.vault.index');
 });
 
 // Multi-Currency Withdrawals
