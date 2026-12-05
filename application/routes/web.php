@@ -153,6 +153,8 @@ Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->p
     Route::get('/vault', [\App\Http\Controllers\Investor\InvestorVaultController::class, 'index'])->name('investor.vault.index');
     Route::get('/exits', [\App\Http\Controllers\Investor\InvestorExitController::class, 'index'])->name('investor.exits.index');
     Route::post('/exits/{investment:uuid}/request', [\App\Http\Controllers\Investor\InvestorExitController::class, 'requestExit'])->name('investor.exits.request');
+    Route::get('/alerts', [\App\Http\Controllers\Investor\InvestorAlertController::class, 'index'])->name('investor.alerts.index');
+    Route::post('/alerts/read-all', [\App\Http\Controllers\Investor\InvestorAlertController::class, 'markAllRead'])->name('investor.alerts.read_all');
 });
 
 // Multi-Currency Withdrawals
