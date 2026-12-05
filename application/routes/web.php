@@ -151,6 +151,8 @@ Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->p
     Route::get('/statements/export', [InvestorStatementController::class, 'exportCsv'])->name('investor.statements.export');
     Route::get('/statements/print', [InvestorStatementController::class, 'printView'])->name('investor.statements.print');
     Route::get('/vault', [\App\Http\Controllers\Investor\InvestorVaultController::class, 'index'])->name('investor.vault.index');
+    Route::get('/exits', [\App\Http\Controllers\Investor\InvestorExitController::class, 'index'])->name('investor.exits.index');
+    Route::post('/exits/{investment:uuid}/request', [\App\Http\Controllers\Investor\InvestorExitController::class, 'requestExit'])->name('investor.exits.request');
 });
 
 // Multi-Currency Withdrawals
