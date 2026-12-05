@@ -4,7 +4,7 @@ import KpiStat from '@/Components/KpiStat.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import StepperModal from '@/Components/StepperModal.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     payments: Object,
@@ -32,6 +32,53 @@ const props = defineProps({
 });
 
 const activeTab = ref(props.filters?.tab === 'instalments' ? 'instalments' : 'offline');
+
+const selectedInstalmentUuids = ref([]);
+const bulkModalOpen = ref(false);
+const bulkForm = useForm({
+    instalment_uuids: [],
+    due_date: '',
+    status: '',
+    notes: '',
+});
+
+const eligibleInstalmentUuids = computed(() => {
+    return (props.instalments?.data || [])
+        .filter((inst) => inst.effective_status !== 'paid')
+        .map((inst) => inst.uuid);
+});
+
+const allEligibleSelected = computed(() => {
+    return eligibleInstalmentUuids.value.length > 0
+        && eligibleInstalmentUuids.value.every((uuid) => selectedInstalmentUuids.value.includes(uuid));
+});
+
+const toggleSelectAllEligible = () => {
+    if (allEligibleSelected.value) {
+        selectedInstalmentUuids.value = [];
+    } else {
+        selectedInstalmentUuids.value = [...eligibleInstalmentUuids.value];
+    }
+};
+
+const openBulkModal = () => {
+    bulkForm.instalment_uuids = [...selectedInstalmentUuids.value];
+    bulkForm.due_date = '';
+    bulkForm.status = '';
+    bulkForm.notes = '';
+    bulkForm.clearErrors();
+    bulkModalOpen.value = true;
+};
+
+const submitBulkUpdate = () => {
+    bulkForm.instalment_uuids = [...selectedInstalmentUuids.value];
+    bulkForm.patch(route('admin.instalments.bulk_update'), {
+        onSuccess: () => {
+            bulkModalOpen.value = false;
+            selectedInstalmentUuids.value = [];
+        },
+    });
+};
 
 const reviewForm = useForm({
     approved: true,
@@ -293,7 +340,15 @@ const formatDate = (dateStr) => {
                                 <h3 class="text-base font-bold text-gray-900">Investor Instalment Oversight</h3>
                                 <p class="text-xs text-gray-500">Monitor scheduled dues, outstanding balances, and overdue accounts across investments.</p>
                             </div>
-                            <div class="flex flex-wrap gap-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button
+                                    v-if="selectedInstalmentUuids.length > 0"
+                                    type="button"
+                                    @click="openBulkModal"
+                                    class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm"
+                                >
+                                    Bulk Update ({{ selectedInstalmentUuids.length }})
+                                </button>
                                 <button
                                     v-for="statusKey in ['all', 'pending', 'overdue', 'paid']"
                                     :key="statusKey"
@@ -315,6 +370,15 @@ const formatDate = (dateStr) => {
                             <table class="w-full text-left text-xs">
                                 <thead class="bg-gray-50 text-gray-500 uppercase tracking-wider font-semibold border-b border-gray-100">
                                     <tr>
+                                        <th class="px-4 py-3 w-10 text-center">
+                                            <input
+                                                type="checkbox"
+                                                :checked="allEligibleSelected"
+                                                :disabled="eligibleInstalmentUuids.length === 0"
+                                                @change="toggleSelectAllEligible"
+                                                class="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                            />
+                                        </th>
                                         <th class="px-6 py-3">Investor</th>
                                         <th class="px-6 py-3">Property</th>
                                         <th class="px-6 py-3 text-center">Instalment</th>
@@ -328,6 +392,15 @@ const formatDate = (dateStr) => {
                                 </thead>
                                 <tbody class="divide-y divide-gray-100">
                                     <tr v-for="inst in instalments.data" :key="inst.uuid" class="hover:bg-gray-50">
+                                        <td class="px-4 py-4 text-center">
+                                            <input
+                                                v-model="selectedInstalmentUuids"
+                                                type="checkbox"
+                                                :value="inst.uuid"
+                                                :disabled="inst.effective_status === 'paid'"
+                                                class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:opacity-40"
+                                            />
+                                        </td>
                                         <td class="px-6 py-4">
                                             <div class="font-bold text-gray-900">{{ inst.investment?.user?.name }}</div>
                                             <div class="text-gray-400 text-[11px]">{{ inst.investment?.user?.email }}</div>
@@ -403,6 +476,60 @@ const formatDate = (dateStr) => {
                         class="px-4 py-2 rounded-xl text-white font-bold disabled:opacity-50"
                     >
                         {{ reviewForm.processing ? 'Saving...' : (modalApproved ? 'Confirm Approval' : 'Confirm Rejection') }}
+                    </button>
+                </div>
+            </form>
+        </StepperModal>
+        <StepperModal
+            :show="bulkModalOpen"
+            title="Bulk Update Instalment Schedules"
+            :subtitle="`${selectedInstalmentUuids.length} unpaid instalment(s) selected`"
+            @close="bulkModalOpen = false"
+        >
+            <form @submit.prevent="submitBulkUpdate" class="space-y-4 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">New Due Date (optional)</label>
+                    <input
+                        v-model="bulkForm.due_date"
+                        type="date"
+                        class="w-full text-xs rounded-xl border-slate-300 focus:border-blue-500 focus:ring-blue-500"
+                    />
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">New Status (optional)</label>
+                    <select
+                        v-model="bulkForm.status"
+                        class="w-full text-xs rounded-xl border-slate-300 focus:border-blue-500 focus:ring-blue-500"
+                    >
+                        <option value="">Keep existing status</option>
+                        <option value="pending">Pending</option>
+                        <option value="overdue">Overdue</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Audit Notes (optional)</label>
+                    <textarea
+                        v-model="bulkForm.notes"
+                        rows="3"
+                        placeholder="Reason for schedule adjustment..."
+                        class="w-full text-xs rounded-xl border-slate-300 focus:border-blue-500 focus:ring-blue-500"
+                    ></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button
+                        type="button"
+                        @click="bulkModalOpen = false"
+                        class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        :disabled="bulkForm.processing"
+                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold disabled:opacity-50"
+                    >
+                        {{ bulkForm.processing ? 'Updating...' : 'Apply Bulk Update' }}
                     </button>
                 </div>
             </form>

@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AdminAgentTerritoryController;
 use App\Http\Controllers\Admin\AdminPartnerController;
 use App\Http\Controllers\Admin\AdminPartnerFeedController;
 use App\Http\Controllers\Admin\AdminInspectionController;
+use App\Http\Controllers\Admin\AdminInstalmentController;
 use App\Http\Controllers\Admin\AdminKycController;
 use App\Http\Controllers\Admin\AdminLegalClearanceController;
 use App\Http\Controllers\Admin\AdminPaymentController;
@@ -230,6 +231,7 @@ Route::middleware('permission:review_kyc')->group(function () {
         Route::get('/payments', [AdminPaymentController::class, 'index'])->name('admin.payments.index');
         Route::get('/payments/{payment}/receipt', [AdminPaymentController::class, 'receipt'])->name('admin.payments.receipt');
         Route::patch('/payments/{payment}', [AdminPaymentController::class, 'update'])->name('admin.payments.update');
+        Route::patch('/instalments/bulk-update', [AdminInstalmentController::class, 'bulkUpdate'])->name('admin.instalments.bulk_update');
 
         Route::get('/withdrawals', [AdminWithdrawalController::class, 'index'])->name('admin.withdrawals.index');
         Route::patch('/withdrawals/{withdrawalRequest}', [AdminWithdrawalController::class, 'update'])->name('admin.withdrawals.update');
