@@ -26,6 +26,7 @@ use App\Http\Controllers\Investor\InstalmentController;
 use App\Http\Controllers\Investor\InvestmentController;
 use App\Http\Controllers\Investor\InvestorDividendController;
 use App\Http\Controllers\Investor\InvestorPortfolioController;
+use App\Http\Controllers\Investor\InvestorStatementController;
 use App\Http\Controllers\Kyc\KycDocumentController;
 use App\Http\Controllers\Kyc\UserKycController;
 use App\Http\Controllers\LegalOwnershipController;
@@ -144,6 +145,9 @@ Route::middleware(['auth', 'account.active', 'verified', 'financial.access'])->p
     Route::post('/checkout/{investment:uuid}/offline', [OfflinePaymentController::class, 'store'])->name('payment.offline.store');
     Route::get('/dividends', [InvestorDividendController::class, 'index'])->name('investor.dividends.index');
     Route::get('/dividends/{settlement:uuid}/voucher', [InvestorDividendController::class, 'voucher'])->name('investor.dividends.voucher');
+    Route::get('/statements', [InvestorStatementController::class, 'index'])->name('investor.statements.index');
+    Route::get('/statements/export', [InvestorStatementController::class, 'exportCsv'])->name('investor.statements.export');
+    Route::get('/statements/print', [InvestorStatementController::class, 'printView'])->name('investor.statements.print');
 });
 
 // Multi-Currency Withdrawals

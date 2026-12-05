@@ -95,6 +95,12 @@ const exitTableColumns = [
                         Instalment Plans
                     </Link>
                     <Link
+                        :href="route('investor.statements.index')"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-bold transition shadow-sm"
+                    >
+                        Statements
+                    </Link>
+                    <Link
                         :href="route('investor.ownership.index')"
                         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm"
                     >
