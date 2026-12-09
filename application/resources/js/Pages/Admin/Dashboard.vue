@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
+import GlassChart from '@/Components/Charts/GlassChart.vue';
 
 defineProps({
     metrics: Object,
@@ -8,6 +9,10 @@ defineProps({
     recentProperties: Array,
     recentAuditLogs: Array,
     isSuperAdmin: Boolean,
+    charts: {
+        type: Object,
+        default: () => ({}),
+    },
 });
 
 const formatPrice = (val, curr = 'NGN') => {
@@ -394,6 +399,33 @@ const formatDate = (dateStr) => {
                             <p class="text-[11px] text-slate-400">All administrative interventions, double-entry ledger postings, and title signs are automatically recorded.</p>
                         </div>
                     </div>
+                </div>
+                <!-- Interactive Platform Analytics -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+                    <GlassChart
+                        type="doughnut"
+                        title="Platform Composition"
+                        subtitle="Investors, approved agents, and active properties"
+                        :labels="charts?.platformMix?.labels || []"
+                        :datasets="[{
+                            label: 'Count',
+                            data: charts?.platformMix?.data || [],
+                            backgroundColor: ['#2563eb', '#0ea5e9', '#10b981'],
+                            borderWidth: 0,
+                        }]"
+                    />
+                    <GlassChart
+                        type="bar"
+                        title="Operational Action Queue"
+                        subtitle="Pending reviews across KYC, agents, withdrawals, and properties"
+                        :labels="charts?.actionQueue?.labels || []"
+                        :datasets="[{
+                            label: 'Pending Items',
+                            data: charts?.actionQueue?.data || [],
+                            backgroundColor: 'rgba(37, 99, 235, 0.8)',
+                            borderRadius: 8,
+                        }]"
+                    />
                 </div>
             </div>
         </div>

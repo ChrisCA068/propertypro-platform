@@ -106,6 +106,8 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar.update');
+    Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->name('profile.avatar.destroy');
     Route::post('/role/switch', [RoleSwitchController::class, 'switch'])->name('role.switch');
 
     Route::get('/kyc', [UserKycController::class, 'index'])->name('kyc.index');
@@ -251,6 +253,15 @@ Route::middleware('permission:review_kyc')->group(function () {
         Route::post('/exits/{investment:uuid}/approve', [\App\Http\Controllers\Admin\AdminExitController::class, 'approve'])->name('admin.exits.approve');
         Route::get('/audit-logs', [\App\Http\Controllers\Admin\AdminAuditController::class, 'index'])->name('admin.audit.index');
         Route::get('/reconciliation', [\App\Http\Controllers\Admin\AdminReconciliationController::class, 'index'])->name('admin.reconciliation.index');
+        Route::get('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'index'])->name('admin.settings.index');
+        Route::post('/settings/general', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateGeneral'])->name('admin.settings.general');
+        Route::post('/settings/legal', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateLegal'])->name('admin.settings.legal');
+
+        Route::middleware('role:super_admin')->group(function () {
+            Route::post('/settings/payment', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updatePayment'])->name('admin.settings.payment');
+            Route::post('/settings/smtp', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateSmtp'])->name('admin.settings.smtp');
+            Route::post('/settings/smtp/test', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'sendTestEmail'])->name('admin.settings.smtp.test');
+        });
 
         Route::middleware('role:super_admin')->group(function () {
             Route::get('/configurations', [AdminConfigurationController::class, 'index'])->name('admin.configurations.index');

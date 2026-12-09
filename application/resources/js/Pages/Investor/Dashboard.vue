@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import GlassChart from '@/Components/Charts/GlassChart.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import FinCard from '@/Components/FinCard.vue';
 import KpiStat from '@/Components/KpiStat.vue';
@@ -7,6 +8,10 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link } from '@inertiajs/vue3';
 
 const props = defineProps({
+    charts: {
+        type: Object,
+        default: () => ({}),
+    },
     metrics: {
         type: Object,
         default: () => ({
@@ -473,6 +478,33 @@ const primaryWallet = computed(() => {
                             </div>
                         </div>
                     </div>
+                </div>
+                <!-- Portfolio & Yield Analytics -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+                    <GlassChart
+                        type="doughnut"
+                        title="Portfolio Allocation by Property"
+                        subtitle="Capital distribution across your holdings"
+                        :labels="charts?.allocation?.labels || []"
+                        :datasets="[{
+                            label: 'NGN',
+                            data: charts?.allocation?.data || [],
+                            backgroundColor: ['#2563eb', '#0ea5e9', '#10b981', '#6366f1', '#f59e0b'],
+                            borderWidth: 0,
+                        }]"
+                    />
+                    <GlassChart
+                        type="bar"
+                        title="Dividend & Tax Summary (NGN)"
+                        subtitle="Net dividends earned, statutory WHT, and pending payouts"
+                        :labels="charts?.yieldBreakdown?.labels || []"
+                        :datasets="[{
+                            label: 'NGN',
+                            data: charts?.yieldBreakdown?.data || [],
+                            backgroundColor: ['#10b981', '#64748b', '#f59e0b'],
+                            borderRadius: 8,
+                        }]"
+                    />
                 </div>
             </div>
         </div>

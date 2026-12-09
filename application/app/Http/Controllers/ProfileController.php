@@ -65,4 +65,43 @@ class ProfileController extends Controller
 
         return Redirect::to('/');
     }
+
+    /**
+     * Upload or replace the authenticated user's profile picture.
+     */
+    public function updateAvatar(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $user = $request->user();
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+        if ($user->avatar_path && $disk->exists($user->avatar_path)) {
+            $disk->delete($user->avatar_path);
+        }
+
+        $path = $validated['avatar']->store('avatars', 'public');
+        $user->update(['avatar_path' => $path]);
+
+        return Redirect::route('profile.edit')->with('success', 'Profile picture updated.');
+    }
+
+    /**
+     * Remove the authenticated user's profile picture.
+     */
+    public function destroyAvatar(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+        if ($user->avatar_path && $disk->exists($user->avatar_path)) {
+            $disk->delete($user->avatar_path);
+        }
+
+        $user->update(['avatar_path' => null]);
+
+        return Redirect::route('profile.edit')->with('success', 'Profile picture removed.');
+    }
 }

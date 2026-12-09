@@ -52,6 +52,7 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         'last_name',
         'name',
         'email',
+        'avatar_path',
         'phone',
         'date_of_birth',
         'residential_address',

@@ -80,6 +80,7 @@ class HandleInertiaRequests extends Middleware
                     'last_name'           => $user->last_name,
                     'name'                => $user->name,
                     'email'               => $user->email,
+                    'avatar_url'          => $user->avatar_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->avatar_path) : null,
                     'phone'               => $user->phone,
                     'date_of_birth'       => $user->date_of_birth?->format('Y-m-d'),
                     'residential_address' => $user->residential_address,

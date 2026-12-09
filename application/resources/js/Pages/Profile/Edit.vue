@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import FinCard from '@/Components/FinCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
+import UpdateAvatarForm from './Partials/UpdateAvatarForm.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
 import { Head, usePage } from '@inertiajs/vue3';
@@ -114,7 +115,9 @@ const user = computed(() => usePage().props.auth.user || {});
 
                 <!-- Profile Information Card -->
                 <FinCard title="Legal Identity & Contact Information" subtitle="Update your personal details associated with your legal title deeds">
-                    <UpdateProfileInformationForm
+                    <UpdateAvatarForm />
+
+                <UpdateProfileInformationForm
                         :must-verify-email="mustVerifyEmail"
                         :status="status"
                     />

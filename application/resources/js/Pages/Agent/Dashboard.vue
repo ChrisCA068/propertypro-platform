@@ -6,8 +6,13 @@ import DataTable from '@/Components/DataTable.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
+import GlassChart from '@/Components/Charts/GlassChart.vue';
 
 const props = defineProps({
+    charts: {
+        type: Object,
+        default: () => ({}),
+    },
     downlineCounts: {
         type: Object,
         default: () => ({ gen1: 0, gen2: 0, gen3: 0, total: 0 }),
@@ -505,6 +510,33 @@ const leadColumns = [
                             <StatusBadge :status="insp.status" />
                         </div>
                     </div>
+                </div>
+                <!-- Agent Performance Analytics -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+                    <GlassChart
+                        type="pie"
+                        title="3-Generation Referral Network"
+                        subtitle="Active downline distribution by tier"
+                        :labels="charts?.genealogy?.labels || []"
+                        :datasets="[{
+                            label: 'Members',
+                            data: charts?.genealogy?.data || [],
+                            backgroundColor: ['#1d4ed8', '#0284c7', '#10b981'],
+                            borderWidth: 0,
+                        }]"
+                    />
+                    <GlassChart
+                        type="bar"
+                        title="Commission Earnings Breakdown (NGN)"
+                        subtitle="Withdrawable, pending hold, and total credited"
+                        :labels="charts?.commissions?.labels || []"
+                        :datasets="[{
+                            label: 'NGN',
+                            data: charts?.commissions?.data || [],
+                            backgroundColor: ['#10b981', '#f59e0b', '#2563eb'],
+                            borderRadius: 8,
+                        }]"
+                    />
                 </div>
             </div>
         </div>

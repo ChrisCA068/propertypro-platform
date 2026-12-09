@@ -3,7 +3,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-    "e2e": "npx playwright test",
+        "e2e": "npx playwright test",
         "build": "vite build",
         "dev": "vite",
         "lint": "eslint resources/js --ext .js,.vue --ignore-path .gitignore --fix"
@@ -34,6 +34,8 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
-        "lucide-vue-next": "^1.0.0"
+        "chart.js": "^4.6.3",
+        "lucide-vue-next": "^1.0.0",
+        "vue-chartjs": "^5.3.7"
     }
 }

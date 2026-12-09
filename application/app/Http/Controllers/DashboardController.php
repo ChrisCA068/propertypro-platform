@@ -158,6 +158,16 @@ class DashboardController extends Controller
             'wallets'               => $wallets,
             'holdings'              => $holdings,
             'recentSettlements'     => $recentSettlements,
+            'charts'                => [
+                'allocation' => [
+                    'labels' => $holdings->pluck('property.title')->filter()->values(),
+                    'data'   => $holdings->pluck('total_amount')->map(fn ($v) => (float) $v)->values(),
+                ],
+                'yieldBreakdown' => [
+                    'labels' => ['Net Dividends', 'Tax Withheld', 'Pending Dividends'],
+                    'data'   => [(float) $rentalYieldEarned, (float) $taxWithheld, (float) $pendingDividends],
+                ],
+            ],
             'recentInspections'     => $recentInspections,
             'recommendedProperties' => $recommendedProperties,
             'kycStatus'             => $user->kycProfile?->kyc_status?->value ?? 'unsubmitted',
@@ -213,6 +223,21 @@ class DashboardController extends Controller
             'recentProperties' => $recentProperties,
             'recentAuditLogs'  => $recentAuditLogs,
             'isSuperAdmin'     => $user->hasRole('super_admin'),
+            'charts'           => [
+                'platformMix' => [
+                    'labels' => ['Investors', 'Agents', 'Active Properties'],
+                    'data'   => [(int) $investorsCount, (int) $agentsCount, (int) $activePropertiesCount],
+                ],
+                'actionQueue' => [
+                    'labels' => ['KYC Queue', 'Agent Approvals', 'Withdrawals', 'Properties'],
+                    'data'   => [
+                        (int) ($actionQueue['kyc_pending'] ?? 0),
+                        (int) ($actionQueue['agents_pending'] ?? 0),
+                        (int) ($actionQueue['withdrawals_pending'] ?? 0),
+                        (int) ($actionQueue['properties_pending'] ?? 0),
+                    ],
+                ],
+            ],
         ]);
     }
 
@@ -294,6 +319,20 @@ class DashboardController extends Controller
             'recentCommissions'        => $recentCommissions,
             'agentProfile'             => $user->agentProfile,
             'referralCode'             => $user->referral_code,
+            'charts'                   => [
+                'genealogy' => [
+                    'labels' => ['Gen 1', 'Gen 2', 'Gen 3'],
+                    'data'   => [(int) $gen1Count, (int) $gen2Count, (int) $gen3Count],
+                ],
+                'commissions' => [
+                    'labels' => ['Withdrawable', 'Pending Hold', 'Total Earned'],
+                    'data'   => [
+                        (float) ($earningsSummary->first()['withdrawable'] ?? 0),
+                        (float) ($earningsSummary->first()['pending_hold'] ?? 0),
+                        (float) ($earningsSummary->first()['total_earned'] ?? 0),
+                    ],
+                ],
+            ],
             'commissionConfig'         => $commissionConfig,
             'assignedLeadsCount'       => $assignedLeadsCount,
             'recentLeads'              => $recentLeads,
