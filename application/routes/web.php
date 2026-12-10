@@ -226,7 +226,7 @@ Route::middleware(['auth', 'account.active'])->prefix('admin')->group(function (
     });
 
     // KYC & Onboarding Compliance Desk
-Route::middleware('permission:review_kyc')->group(function () {
+Route::middleware('role_or_permission:super_admin|admin|review_kyc')->group(function () {
     Route::get('/kyc', [AdminKycController::class, 'index'])->name('admin.kyc.index');
     Route::patch('/kyc/{kycProfile}', [AdminKycController::class, 'update'])->name('admin.kyc.update');
 });
@@ -256,6 +256,7 @@ Route::middleware('permission:review_kyc')->group(function () {
         Route::get('/settings', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'index'])->name('admin.settings.index');
         Route::post('/settings/general', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateGeneral'])->name('admin.settings.general');
         Route::post('/settings/legal', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateLegal'])->name('admin.settings.legal');
+        Route::post('/settings/category/{category}', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateCategory'])->name('admin.settings.category');
 
         Route::middleware('role:super_admin')->group(function () {
             Route::post('/settings/payment', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updatePayment'])->name('admin.settings.payment');

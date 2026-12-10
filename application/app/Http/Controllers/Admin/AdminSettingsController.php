@@ -35,9 +35,31 @@ class AdminSettingsController extends Controller
         return Inertia::render('Admin/Settings/Index', [
             'isSuperAdmin'   => $isSuperAdmin,
             'general'        => $this->settings->getGroup('general'),
+            'branding'       => $this->settings->getGroup('branding'),
             'frontend'       => $this->settings->getGroup('frontend'),
+            'registration'   => $this->settings->getGroup('registration'),
+            'kyc'            => $this->settings->getGroup('kyc'),
+            'property'       => $this->settings->getGroup('property'),
+            'investment'     => $this->settings->getGroup('investment'),
+            'fractional'     => $this->settings->getGroup('fractional'),
+            'reservation'    => $this->settings->getGroup('reservation'),
+            'affiliate'      => $this->settings->getGroup('affiliate'),
+            'wallet'         => $this->settings->getGroup('wallet'),
+            'withdrawal'     => $this->settings->getGroup('withdrawal'),
+            'instalment'     => $this->settings->getGroup('instalment'),
+            'dividend'       => $this->settings->getGroup('dividend'),
+            'notifications'  => $this->settings->getGroup('notifications'),
+            'documents'      => $this->settings->getGroup('documents'),
+            'invoice'        => $this->settings->getGroup('invoice'),
+            'reports'        => $this->settings->getGroup('reports'),
+            'audit'          => $this->settings->getGroup('audit'),
+            'backup'         => $this->settings->getGroup('backup'),
             'payment'        => $isSuperAdmin ? $this->settings->getGroup('payment', maskSecrets: true) : [],
             'smtp'           => $isSuperAdmin ? $this->settings->getGroup('smtp', maskSecrets: true) : [],
+            'banking'        => $isSuperAdmin ? $this->settings->getGroup('banking', maskSecrets: true) : [],
+            'sms'            => $isSuperAdmin ? $this->settings->getGroup('sms', maskSecrets: true) : [],
+            'security'       => $isSuperAdmin ? $this->settings->getGroup('security', maskSecrets: true) : [],
+            'integrations'   => $isSuperAdmin ? $this->settings->getGroup('integrations', maskSecrets: true) : [],
             'legalDocuments' => LegalDocument::orderBy('id')->get(),
             'scheduledTasks' => $scheduledTasks,
             'systemInfo'     => [
@@ -236,5 +258,44 @@ class AdminSettingsController extends Controller
         ]);
 
         return back()->with('success', 'System health check & optimization cache refresh completed.');
+    }
+
+    /**
+     * Save any operational or super-admin-restricted settings category.
+     */
+    public function updateCategory(Request $request, string $category): RedirectResponse
+    {
+        $superAdminOnly = ['banking', 'sms', 'security', 'integrations'];
+        if (in_array($category, $superAdminOnly, true) && ! $request->user()->hasRole('super_admin')) {
+            abort(403, 'Only Super Administrators can modify this settings category.');
+        }
+
+        $allowed = [
+            'branding', 'registration', 'kyc', 'property', 'investment',
+            'fractional', 'reservation', 'affiliate', 'wallet', 'withdrawal',
+            'instalment', 'dividend', 'notifications', 'documents', 'invoice',
+            'reports', 'audit', 'backup', 'banking', 'sms', 'security', 'integrations',
+        ];
+
+        if (! in_array($category, $allowed, true)) {
+            abort(404, 'Unknown settings category.');
+        }
+
+        $payload = $request->validate([
+            'settings'   => ['required', 'array'],
+            'settings.*' => ['nullable', 'string', 'max:2000'],
+        ])['settings'];
+
+        $encryptedKeys = ['sms_api_key', 'api_webhook_secret', 'bank_verification_api_key'];
+
+        $this->settings->setMany($category, $payload, $encryptedKeys, $request->user()->id);
+
+        AuditLog::create([
+            'user_id'    => $request->user()->id,
+            'action'     => "settings.{$category}_updated",
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', ucfirst($category) . ' settings updated.');
     }
 }

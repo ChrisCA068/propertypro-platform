@@ -3,24 +3,36 @@
 namespace App\Domains\Settings\Services;
 
 use App\Domains\Settings\Models\PlatformSetting;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 
 class PlatformSettingsService
 {
     public function getGroup(string $group, bool $maskSecrets = true): array
     {
-        return PlatformSetting::where('group', $group)
-            ->get()
-            ->mapWithKeys(function (PlatformSetting $setting) use ($maskSecrets) {
-                $plain = $setting->getDecryptedValue();
+        $cacheKey = "platform_settings.{$group}." . ($maskSecrets ? 'masked' : 'plain');
 
-                return [
-                    $setting->key => ($setting->is_encrypted && $maskSecrets)
-                        ? PlatformSetting::maskSecret($plain)
-                        : $plain,
-                ];
-            })
-            ->all();
+        return Cache::remember($cacheKey, 3600, function () use ($group, $maskSecrets) {
+            return PlatformSetting::where('group', $group)
+                ->get()
+                ->mapWithKeys(function (PlatformSetting $setting) use ($maskSecrets) {
+                    $plain = $setting->getDecryptedValue();
+
+                    return [
+                        $setting->key => ($setting->is_encrypted && $maskSecrets)
+                            ? PlatformSetting::maskSecret($plain)
+                            : $plain,
+                    ];
+                })
+                ->all();
+        });
+    }
+
+    public function getValue(string $group, string $key, mixed $default = null): mixed
+    {
+        $values = $this->getGroup($group, maskSecrets: false);
+
+        return $values[$key] ?? $default;
     }
 
     public function setMany(string $group, array $values, array $encryptedKeys = [], ?int $userId = null): void
@@ -47,5 +59,8 @@ class PlatformSettingsService
                 ]
             );
         }
+
+        Cache::forget("platform_settings.{$group}.masked");
+        Cache::forget("platform_settings.{$group}.plain");
     }
 }

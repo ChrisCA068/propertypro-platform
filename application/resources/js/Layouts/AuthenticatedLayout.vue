@@ -477,7 +477,7 @@ const roleBadge = computed(() => {
                             Compliance Desk
                         </div>
                         <Link
-                            v-if="permissions.includes('review_kyc')"
+                            v-if="isSuperAdmin || isAdmin || permissions.includes('review_kyc')"
                             :href="route('admin.kyc.index')"
                             :class="[
                                 route().current('admin.kyc.*')
