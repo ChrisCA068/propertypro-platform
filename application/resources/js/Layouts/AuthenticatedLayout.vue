@@ -785,8 +785,9 @@ const roleBadge = computed(() => {
                 <!-- Sidebar Footer: Collapse Toggle & User Profile Snapshot -->
                 <div class="p-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between">
                     <div v-if="!sidebarCollapsed" class="flex items-center gap-3 overflow-hidden">
-                        <div class="h-9 w-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-xs ring-2 ring-white/10 shrink-0">
-                            {{ user?.name?.charAt(0) || 'U' }}
+                        <div class="h-9 w-9 rounded-full overflow-hidden bg-gradient-to-tr from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-xs ring-2 ring-white/10 shrink-0">
+                            <img v-if="user?.avatar_url" :src="user.avatar_url" alt="Avatar" class="h-full w-full object-cover" />
+                            <span v-else>{{ user?.name?.charAt(0) || 'U' }}</span>
                         </div>
                         <div class="flex flex-col min-w-0">
                             <span class="text-xs font-semibold text-white truncate">{{ user?.name }}</span>
@@ -947,8 +948,9 @@ const roleBadge = computed(() => {
                                         type="button"
                                         class="flex items-center gap-2.5 p-1 rounded-full text-slate-700 hover:text-slate-900 focus:outline-none ring-offset-2 focus:ring-2 focus:ring-blue-500"
                                     >
-                                        <div class="h-8 w-8 rounded-full bg-gradient-to-tr from-brand-900 to-blue-700 flex items-center justify-center text-white text-xs font-bold ring-2 ring-blue-500/30">
-                                            {{ user?.name?.charAt(0) || 'U' }}
+                                        <div class="h-8 w-8 rounded-full overflow-hidden bg-gradient-to-tr from-brand-900 to-blue-700 flex items-center justify-center text-white text-xs font-bold ring-2 ring-blue-500/30">
+                                            <img v-if="user?.avatar_url" :src="user.avatar_url" alt="Avatar" class="h-full w-full object-cover" />
+                                            <span v-else>{{ user?.name?.charAt(0) || 'U' }}</span>
                                         </div>
                                         <div class="hidden md:flex flex-col text-left">
                                             <span class="text-xs font-bold text-slate-800 leading-tight">{{ user?.name }}</span>

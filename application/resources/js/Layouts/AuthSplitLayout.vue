@@ -1,5 +1,6 @@
 <script setup>
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import PlatformFooter from '@/Components/PlatformFooter.vue';
 import { Head, Link } from '@inertiajs/vue3';
 
 defineProps({
@@ -122,5 +123,6 @@ defineProps({
                 <p>Double-Entry Ledger Verified Real Estate Platform</p>
             </div>
         </div>
+        <PlatformFooter />
     </div>
 </template>

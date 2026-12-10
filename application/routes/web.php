@@ -261,6 +261,7 @@ Route::middleware('permission:review_kyc')->group(function () {
             Route::post('/settings/payment', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updatePayment'])->name('admin.settings.payment');
             Route::post('/settings/smtp', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateSmtp'])->name('admin.settings.smtp');
             Route::post('/settings/smtp/test', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'sendTestEmail'])->name('admin.settings.smtp.test');
+            Route::post('/settings/system-check', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'runSystemCheck'])->name('admin.settings.system_check');
         });
 
         Route::middleware('role:super_admin')->group(function () {

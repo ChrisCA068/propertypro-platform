@@ -240,6 +240,15 @@ const selectLegalDoc = (slug) => {
                 <p>PHP Version: <span class="font-semibold">{{ systemInfo?.php_version }}</span></p>
                 <p>Environment: <span class="font-semibold uppercase">{{ systemInfo?.environment }}</span></p>
                 <p>Platform Currency: <span class="font-semibold">{{ systemInfo?.currency }} (Fixed)</span></p>
+                <div v-if="isSuperAdmin" class="pt-3">
+                    <button
+                        type="button"
+                        @click="$inertia.post(route('admin.settings.system_check'))"
+                        class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors"
+                    >
+                        Run System Health &amp; Cache Refresh
+                    </button>
+                </div>
             </div>
 
             <!-- Scheduled Tasks -->

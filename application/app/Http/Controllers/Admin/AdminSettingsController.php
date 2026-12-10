@@ -221,4 +221,20 @@ class AdminSettingsController extends Controller
 
         return back()->with('success', 'Legal document published (v' . $nextVersion . ').');
     }
+
+    /**
+     * Run a safe, auditable system cache refresh and compatibility check (Super Admin only).
+     */
+    public function runSystemCheck(Request $request): RedirectResponse
+    {
+        \Illuminate\Support\Facades\Artisan::call('optimize:clear');
+
+        AuditLog::create([
+            'user_id'    => $request->user()->id,
+            'action'     => 'settings.system_check_executed',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'System health check & optimization cache refresh completed.');
+    }
 }

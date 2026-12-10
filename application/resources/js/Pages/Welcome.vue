@@ -1,5 +1,6 @@
 <script setup>
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import PlatformFooter from '@/Components/PlatformFooter.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { formatNgn } from '@/Utils/formatters';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -530,5 +531,6 @@ const faqs = [
                 </div>
             </div>
         </footer>
+        <PlatformFooter />
     </div>
 </template>
