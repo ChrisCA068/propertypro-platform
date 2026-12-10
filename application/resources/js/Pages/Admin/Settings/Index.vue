@@ -237,6 +237,29 @@ const smtpForm = useForm({
 
 const testEmailForm = useForm({ recipient: '' });
 
+const logoForm = useForm({ logo: null });
+const uploadLogo = () => {
+    logoForm.post(route('admin.settings.logo'), {
+        preserveScroll: true,
+        onSuccess: () => logoForm.reset(),
+    });
+};
+
+const parsedMenu = (() => {
+    try {
+        return props.frontend?.header_menu ? JSON.parse(props.frontend.header_menu) : [];
+    } catch {
+        return [];
+    }
+})();
+
+const headerMenuForm = useForm({
+    items: parsedMenu.length ? parsedMenu : [{ label: 'Properties', url: '/properties' }],
+});
+
+const addMenuItem = () => headerMenuForm.items.push({ label: '', url: '/' });
+const removeMenuItem = (idx) => headerMenuForm.items.splice(idx, 1);
+
 const legalForm = useForm({
     slug: 'terms',
     title: 'Terms and Conditions',
@@ -325,6 +348,28 @@ const selectLegalDoc = (slug) => {
                     </div>
                     <button type="submit" :disabled="generalForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">
                         Save General &amp; Frontend Settings
+                    </button>
+                </form>
+
+                <!-- Header Menu Editor (shown under General & Frontend) -->
+                <form v-if="activeTab === 'general'" @submit.prevent="headerMenuForm.post(route('admin.settings.header_menu'))" class="glass-card p-6 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-slate-900">Header Navigation Menu</h2>
+                        <button type="button" @click="addMenuItem" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">
+                            + Add Link
+                        </button>
+                    </div>
+                    <div class="space-y-2">
+                        <div v-for="(item, idx) in headerMenuForm.items" :key="idx" class="flex items-center gap-2 text-xs">
+                            <input v-model="item.label" type="text" placeholder="Label (e.g. Properties)" class="flex-1 rounded-xl border-slate-200 text-xs" />
+                            <input v-model="item.url" type="text" placeholder="/properties" class="flex-1 rounded-xl border-slate-200 text-xs" />
+                            <button type="button" @click="removeMenuItem(idx)" class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-600 font-semibold">
+                                Remove
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" :disabled="headerMenuForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">
+                        Save Header Menu
                     </button>
                 </form>
 
@@ -449,11 +494,22 @@ const selectLegalDoc = (slug) => {
                 </div>
 
                 <!-- Generic Categorized Settings -->
-                <form
-                    v-else-if="categorySchemas[activeTab]"
-                    @submit.prevent="saveCategory(activeTab)"
-                    class="glass-card p-6 space-y-4"
-                >
+                <div v-else-if="categorySchemas[activeTab]" class="space-y-4">
+                    <form v-if="activeTab === 'branding'" @submit.prevent="uploadLogo" class="glass-card p-6 space-y-4">
+                        <h2 class="text-sm font-bold text-slate-900">Site Logo Upload</h2>
+                        <div class="flex flex-wrap items-center gap-4">
+                            <img v-if="$page.props.siteBranding?.logo_url" :src="$page.props.siteBranding.logo_url" alt="Site Logo" class="h-12 w-auto rounded-lg border border-slate-200 p-1 bg-white" />
+                            <input type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" @change="(e) => (logoForm.logo = e.target.files?.[0])" class="text-xs text-slate-600" />
+                            <button type="submit" :disabled="!logoForm.logo || logoForm.processing" class="px-4 py-2 rounded-xl bg-blue-600 disabled:opacity-50 text-white text-xs font-bold">
+                                {{ logoForm.processing ? 'Uploading...' : 'Upload Logo' }}
+                            </button>
+                        </div>
+                    </form>
+
+                    <form
+                        @submit.prevent="saveCategory(activeTab)"
+                        class="glass-card p-6 space-y-4"
+                    >
                     <h2 class="text-sm font-bold text-slate-900 capitalize">{{ activeTab }} Settings</h2>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                         <div v-for="field in categorySchemas[activeTab]" :key="field.key">
@@ -497,6 +553,7 @@ const selectLegalDoc = (slug) => {
                         {{ savingCategory ? 'Saving...' : 'Save Settings' }}
                     </button>
                 </form>
+                </div>
             </div>
         </div>
     </AuthenticatedLayout>

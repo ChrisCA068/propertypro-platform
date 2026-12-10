@@ -88,3 +88,36 @@ test('admin can update operational categories but is forbidden from super admin 
     expect($raw)->not->toContain('zb_live_secret_998877');
     expect($service->getGroup('banking', maskSecrets: true)['bank_verification_api_key'])->toContain('••••');
 });
+
+test('admin can upload site logo and update header navigation menu', function () {
+    \Illuminate\Support\Facades\Storage::fake('public');
+
+    $admin = User::factory()->create([
+        'account_status'    => AccountStatus::ACTIVE,
+        'email_verified_at' => now(),
+    ]);
+    $admin->assignRole('admin');
+
+    $logo = \Illuminate\Http\UploadedFile::fake()->image('site-logo.png', 200, 60);
+    $this->actingAs($admin)
+        ->post(route('admin.settings.logo'), ['logo' => $logo])
+        ->assertRedirect();
+
+    $service = app(PlatformSettingsService::class);
+    $logoPath = $service->getValue('branding', 'site_logo_path');
+    expect($logoPath)->not->toBeNull();
+    \Illuminate\Support\Facades\Storage::disk('public')->assertExists($logoPath);
+
+    $this->actingAs($admin)
+        ->post(route('admin.settings.header_menu'), [
+            'items' => [
+                ['label' => 'Properties', 'url' => '/properties'],
+                ['label' => 'About Us', 'url' => '/about'],
+            ],
+        ])
+        ->assertRedirect();
+
+    $menu = json_decode((string) $service->getValue('frontend', 'header_menu'), true);
+    expect($menu)->toHaveCount(2)
+        ->and($menu[0]['label'])->toBe('Properties');
+});

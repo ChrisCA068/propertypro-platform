@@ -298,4 +298,58 @@ class AdminSettingsController extends Controller
 
         return back()->with('success', ucfirst($category) . ' settings updated.');
     }
+
+    /**
+     * Upload and store the platform site logo.
+     */
+    public function updateLogo(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'logo' => ['required', 'file', 'mimes:jpeg,png,webp,svg', 'max:2048'],
+        ]);
+
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $oldPath = $this->settings->getValue('branding', 'site_logo_path');
+        if ($oldPath && $disk->exists($oldPath)) {
+            $disk->delete($oldPath);
+        }
+
+        $path = $validated['logo']->store('branding', 'public');
+
+        $this->settings->setMany('branding', [
+            'site_logo_path' => $path,
+        ], [], $request->user()->id);
+
+        AuditLog::create([
+            'user_id'    => $request->user()->id,
+            'action'     => 'settings.site_logo_updated',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Site logo updated.');
+    }
+
+    /**
+     * Save custom header navigation menu items.
+     */
+    public function updateHeaderMenu(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'items'         => ['required', 'array', 'max:10'],
+            'items.*.label' => ['required', 'string', 'max:40'],
+            'items.*.url'   => ['required', 'string', 'max:255'],
+        ]);
+
+        $this->settings->setMany('frontend', [
+            'header_menu' => json_encode(array_values($validated['items'])),
+        ], [], $request->user()->id);
+
+        AuditLog::create([
+            'user_id'    => $request->user()->id,
+            'action'     => 'settings.header_menu_updated',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Header menu updated.');
+    }
 }

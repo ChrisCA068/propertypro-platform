@@ -257,6 +257,8 @@ Route::middleware('role_or_permission:super_admin|admin|review_kyc')->group(func
         Route::post('/settings/general', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateGeneral'])->name('admin.settings.general');
         Route::post('/settings/legal', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateLegal'])->name('admin.settings.legal');
         Route::post('/settings/category/{category}', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateCategory'])->name('admin.settings.category');
+        Route::post('/settings/logo', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateLogo'])->name('admin.settings.logo');
+        Route::post('/settings/header-menu', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updateHeaderMenu'])->name('admin.settings.header_menu');
 
         Route::middleware('role:super_admin')->group(function () {
             Route::post('/settings/payment', [\App\Http\Controllers\Admin\AdminSettingsController::class, 'updatePayment'])->name('admin.settings.payment');

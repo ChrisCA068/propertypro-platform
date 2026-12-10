@@ -101,6 +101,20 @@ class HandleInertiaRequests extends Middleware
                         ->exists(),
                 ] : null,
             ],
+            'siteBranding' => function () {
+                try {
+                    $svc = app(\App\Domains\Settings\Services\PlatformSettingsService::class);
+                    $logoPath = $svc->getValue('branding', 'site_logo_path');
+                    $menuJson = $svc->getValue('frontend', 'header_menu');
+
+                    return [
+                        'logo_url'    => $logoPath ? \Illuminate\Support\Facades\Storage::disk('public')->url($logoPath) : null,
+                        'header_menu' => $menuJson ? (json_decode((string) $menuJson, true) ?: []) : [],
+                    ];
+                } catch (\Throwable) {
+                    return ['logo_url' => null, 'header_menu' => []];
+                }
+            },
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error'   => fn () => $request->session()->get('error'),
